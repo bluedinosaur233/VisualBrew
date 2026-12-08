@@ -1,0 +1,445 @@
+export type CardType = 'video' | 'web' | 'image' | 'prompt';
+
+export type VisualSource = 'diffusion' | 'code_art' | 'design_ui' | 'photo_real' | null;
+
+export const ALL_VISUAL_SOURCES = [
+  'diffusion',
+  'code_art',
+  'design_ui',
+  'photo_real',
+] as const;
+
+export type VideoMode = 'full' | 'clip' | null;
+
+export type CardStatus = 'inbox' | 'ready' | 'archived';
+
+export type SourcePlatform = 'bilibili' | 'youtube' | 'x' | 'web' | 'local';
+
+export type ColorFamily =
+  | 'red'
+  | 'orange'
+  | 'yellow'
+  | 'green'
+  | 'cyan'
+  | 'blue'
+  | 'purple'
+  | 'black'
+  | 'white_gray';
+
+export const ALL_COLOR_FAMILIES: readonly ColorFamily[] = [
+  'red',
+  'orange',
+  'yellow',
+  'green',
+  'cyan',
+  'blue',
+  'purple',
+  'black',
+  'white_gray',
+] as const;
+
+export type MediaStepName =
+  | 'original'
+  | 'preview'
+  | 'cover'
+  | 'storyboard'
+  | 'web_capture';
+
+export const ALL_MEDIA_STEPS: readonly MediaStepName[] = [
+  'original',
+  'preview',
+  'cover',
+  'storyboard',
+  'web_capture',
+] as const;
+
+export type MediaStepStatus =
+  | 'pending'
+  | 'pending_desktop'
+  | 'running'
+  | 'done'
+  | 'failed'
+  | 'skipped';
+
+export interface MediaStepRecord {
+  status: MediaStepStatus;
+  output?: string | null;
+  error?: string | null;
+  updated_at: string;
+  attempts: number;
+}
+
+export interface MediaJob {
+  version: 1;
+  card_id: string;
+  card_type: CardType;
+  source_url: string | null;
+  source_file: string | null;
+  source_platform: SourcePlatform;
+  video_mode: VideoMode;
+  clip_range: string | null;
+  steps: Record<MediaStepName, MediaStepRecord>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CardFrontmatter {
+  id: string;
+  title: string;
+  type: CardType;
+  visual_source: VisualSource;
+  video_mode: VideoMode;
+  clip_range: string | null;
+  status: CardStatus;
+  source_url: string | null;
+  source_platform: SourcePlatform;
+  created_at: string;
+  updated_at: string;
+  revision: number;
+  duration_sec: number | null;
+  dominant_colors: string[];
+  color_families: ColorFamily[];
+  tags: string[];
+  mood: string[];
+  user_note: string;
+  plain_memory: string;
+  has_source_prompt: boolean;
+  has_vibe_recipe: boolean;
+  extra_frontmatter?: Record<string, unknown>;
+}
+
+export interface CustomMarkdownSection {
+  heading: string;
+  content: string;
+}
+
+export interface CardDocument {
+  frontmatter: CardFrontmatter;
+  source_prompt: string;
+  vibe_recipe: string;
+  timestamps: string;
+  custom_sections: CustomMarkdownSection[];
+  recipe_hash: string;
+  content_hash: string;
+}
+
+export interface CardMediaPaths {
+  itemDir: string;
+  cardMd: string;
+  mediaJobJson: string;
+  mediaDir: string;
+  derivedDir: string;
+  original: string | null;
+  preview: string | null;
+  cover: string | null;
+  storyboard: string | null;
+  webTokens: string | null;
+}
+
+export interface CardRecord {
+  card: CardDocument;
+  media_job: MediaJob;
+  paths: CardMediaPaths;
+  recipe_hash: string;
+}
+
+export interface CardSummary {
+  id: string;
+  title: string;
+  type: CardType;
+  visual_source: VisualSource;
+  video_mode: VideoMode;
+  clip_range: string | null;
+  status: CardStatus;
+  source_url: string | null;
+  source_platform: SourcePlatform;
+  created_at: string;
+  updated_at: string;
+  revision: number;
+  duration_sec: number | null;
+  dominant_colors: string[];
+  color_families: ColorFamily[];
+  tags: string[];
+  mood: string[];
+  user_note: string;
+  plain_memory: string;
+  has_source_prompt: boolean;
+  has_vibe_recipe: boolean;
+  recipe_hash: string;
+  media_state: Record<MediaStepName, MediaStepStatus>;
+  paths: CardMediaPaths;
+  score?: number;
+}
+
+export interface WebTokens {
+  url: string;
+  final_url: string;
+  title: string;
+  description: string;
+  favicon?: string | null;
+  colors: string[];
+  background_colors: string[];
+  text_colors: string[];
+  fonts: string[];
+  viewport: { width: number; height: number };
+  captured_at: string;
+  meta?: Record<string, string>;
+}
+
+export interface WebCaptureOptions {
+  url: string;
+  outputScreenshotPath: string;
+  outputViewportPath?: string;
+  outputTokensPath: string;
+  timeoutMs?: number;
+}
+
+export interface WebCaptureResult {
+  screenshotPath: string;
+  viewportScreenshotPath?: string;
+  tokensPath: string;
+  tokens: WebTokens;
+}
+
+export interface WebCaptureProvider {
+  readonly name: string;
+  capture(options: WebCaptureOptions): Promise<WebCaptureResult>;
+}
+
+export interface VisualBrewLibraryConfig {
+  version: 1;
+  shortcut: string;
+  video_quality: 'best' | '1080p' | '720p';
+  http_bridge_port: number;
+  theme: 'dark' | 'light';
+  yt_dlp_cookies_browser?: 'none' | 'chrome' | 'edge' | 'firefox' | 'brave';
+  yt_dlp_cookies_file?: string | null;
+}
+
+export interface GlobalVisualBrewConfig {
+  activeLibraryPath: string;
+}
+
+export interface AddCardInput {
+  input?: string;
+  type?: CardType;
+  visual_source?: VisualSource;
+  title?: string;
+  source_url?: string | null;
+  source_file?: string | null;
+  source_platform?: SourcePlatform;
+  video_mode?: VideoMode;
+  clip_range?: string | null;
+  user_note?: string;
+  plain_memory?: string;
+  source_prompt?: string;
+  vibe_recipe?: string;
+  timestamps?: string;
+  tags?: string[];
+  mood?: string[];
+  status?: CardStatus;
+  /** Whether to immediately run local media steps during add (default: false for instant ID return, or true when requested). */
+  processMediaNow?: boolean;
+}
+
+export interface EnrichCardPatch {
+  title?: string;
+  visual_source?: VisualSource;
+  tags?: string[];
+  mood?: string[];
+  plain_memory?: string;
+  vibe_recipe?: string;
+  timestamps?: string;
+  status?: CardStatus;
+  dominant_colors?: string[];
+  color_families?: ColorFamily[];
+  duration_sec?: number | null;
+}
+
+export interface EnrichOptions {
+  expectedRecipeHash?: string;
+  expectedRevision?: number;
+}
+
+export interface UpdateCardPatch {
+  title?: string;
+  type?: CardType;
+  visual_source?: VisualSource;
+  video_mode?: VideoMode;
+  clip_range?: string | null;
+  status?: CardStatus;
+  source_url?: string | null;
+  source_platform?: SourcePlatform;
+  duration_sec?: number | null;
+  dominant_colors?: string[];
+  color_families?: ColorFamily[];
+  tags?: string[];
+  mood?: string[];
+  user_note?: string;
+  plain_memory?: string;
+  source_prompt?: string;
+  vibe_recipe?: string;
+  timestamps?: string;
+  attach_file?: string;
+}
+
+export interface UpdateOptions {
+  expectedRevision?: number;
+  expectedRecipeHash?: string;
+  /**
+   * Optional baseline values for fields being patched.
+   * Only keys present in BOTH `patch` and `expectedFields` are checked against
+   * the latest disk card so concurrent edits to disjoint fields merge safely,
+   * while same-field concurrent edits raise VisualBrewConflictError.
+   */
+  expectedFields?: Partial<UpdateCardPatch>;
+}
+
+export interface SearchOptions {
+  q?: string;
+  type?: CardType;
+  visual_source?: Exclude<VisualSource, null>;
+  video_mode?: Exclude<VideoMode, null>;
+  status?: CardStatus;
+  color?: string;
+  tag?: string;
+  platform?: SourcePlatform;
+  sort?: 'relevance' | 'updated_desc' | 'created_desc' | 'created_asc' | 'title_asc';
+  limit?: number;
+  offset?: number;
+  skipSync?: boolean;
+}
+
+export interface ProcessMediaOptions {
+  cardId?: string;
+  steps?: MediaStepName[];
+  force?: boolean;
+  includePendingDesktop?: boolean;
+}
+
+export interface ProcessMediaResult {
+  processed: Array<{
+    card_id: string;
+    executed_steps: MediaStepName[];
+    skipped_steps: MediaStepName[];
+    failed_steps: Array<{ step: MediaStepName; error: string }>;
+    media_job: MediaJob;
+  }>;
+}
+
+export interface SyncIndexOptions {
+  full?: boolean;
+  /** Skip incremental scan if a sync completed within this window (ms). */
+  minIntervalMs?: number;
+}
+
+export interface SyncIndexResult {
+  mode: 'incremental' | 'full';
+  indexed: number;
+  updated: number;
+  removed: number;
+  total: number;
+  duration_ms: number;
+}
+
+export interface ToolCheckStatus {
+  name: 'ffmpeg' | 'ffprobe' | 'yt-dlp';
+  available: boolean;
+  path: string | null;
+  source: 'portable' | 'system' | 'missing';
+  version: string | null;
+}
+
+export interface DoctorReport {
+  library_path: string;
+  library_exists: boolean;
+  sqlite_exists: boolean;
+  sqlite_card_count: number;
+  disk_card_count: number;
+  portable_bin_dir: string;
+  tools: {
+    ffmpeg: ToolCheckStatus;
+    ffprobe: ToolCheckStatus;
+    ytDlp: ToolCheckStatus;
+  };
+  pending_media_cards: number;
+  pending_desktop_cards: number;
+  healthy: boolean;
+}
+
+export class VisualBrewError extends Error {
+  readonly code: string;
+  readonly details?: Record<string, unknown>;
+
+  constructor(code: string, message: string, details?: Record<string, unknown>) {
+    super(message);
+    this.name = 'VisualBrewError';
+    this.code = code;
+    this.details = details;
+  }
+
+  toJSON(): Record<string, unknown> {
+    return {
+      error: true,
+      code: this.code,
+      message: this.message,
+      ...(this.details ? { details: this.details } : {}),
+    };
+  }
+}
+
+export class VisualBrewNotFoundError extends VisualBrewError {
+  constructor(cardId: string) {
+    super('NOT_FOUND', `Card not found: ${cardId}`, { card_id: cardId });
+    this.name = 'VisualBrewNotFoundError';
+  }
+}
+
+export class VisualBrewConflictError extends VisualBrewError {
+  readonly cardId: string;
+  readonly expectedRecipeHash?: string;
+  readonly actualRecipeHash: string;
+  readonly expectedRevision?: number;
+  readonly actualRevision: number;
+  readonly conflictingFields: string[];
+  readonly latestCard: CardDocument;
+
+  constructor(params: {
+    cardId: string;
+    message: string;
+    expectedRecipeHash?: string;
+    actualRecipeHash: string;
+    expectedRevision?: number;
+    actualRevision: number;
+    conflictingFields?: string[];
+    latestCard: CardDocument;
+  }) {
+    super('CONFLICT', params.message, {
+      card_id: params.cardId,
+      expected_recipe_hash: params.expectedRecipeHash ?? null,
+      actual_recipe_hash: params.actualRecipeHash,
+      expected_revision: params.expectedRevision ?? null,
+      actual_revision: params.actualRevision,
+      conflicting_fields: params.conflictingFields ?? [],
+      latest_vibe_recipe: params.latestCard.vibe_recipe,
+      latest_revision: params.actualRevision,
+    });
+    this.name = 'VisualBrewConflictError';
+    this.cardId = params.cardId;
+    this.expectedRecipeHash = params.expectedRecipeHash;
+    this.actualRecipeHash = params.actualRecipeHash;
+    this.expectedRevision = params.expectedRevision;
+    this.actualRevision = params.actualRevision;
+    this.conflictingFields = params.conflictingFields ?? [];
+    this.latestCard = params.latestCard;
+  }
+}
+
+export class VisualBrewLockError extends VisualBrewError {
+  constructor(cardId: string, message?: string) {
+    super('LOCK_TIMEOUT', message ?? `Failed to acquire lock for card: ${cardId}`, {
+      card_id: cardId,
+    });
+    this.name = 'VisualBrewLockError';
+  }
+}

@@ -1,0 +1,129 @@
+import type {
+  ColorFamily,
+  MediaStepName,
+  MediaStepStatus,
+  VisualSource,
+} from '../types/electron';
+
+export const VISUAL_SOURCE_OPTIONS: Array<{
+  id: Exclude<VisualSource, null>;
+  label: string;
+  shortLabel: string;
+  description: string;
+  badgeClass: string;
+}> = [
+  {
+    id: 'diffusion',
+    label: '扩散模型生图',
+    shortLabel: '扩散生图',
+    description: 'Midjourney / Flux / SD / Nano Banana 等生图参考',
+    badgeClass:
+      'bg-fuchsia-500/12 text-fuchsia-700 dark:text-fuchsia-300 border-fuchsia-500/25',
+  },
+  {
+    id: 'code_art',
+    label: '代码绘制 / 图表',
+    shortLabel: '代码绘制',
+    description: 'SVG / Canvas / D3 / Manim / Mermaid / Shader 代码出图',
+    badgeClass:
+      'bg-sky-500/12 text-sky-700 dark:text-sky-300 border-sky-500/25',
+  },
+  {
+    id: 'design_ui',
+    label: 'UI / 平面设计',
+    shortLabel: 'UI 设计',
+    description: 'Figma 界面、海报版式、动效设计稿',
+    badgeClass:
+      'bg-violet-500/12 text-violet-700 dark:text-violet-300 border-violet-500/25',
+  },
+  {
+    id: 'photo_real',
+    label: '实拍 / 影视参考',
+    shortLabel: '实拍参考',
+    description: '摄影构图、布光、色彩分镜截图',
+    badgeClass:
+      'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/25',
+  },
+];
+
+export function getVisualSourceMeta(source: VisualSource | undefined) {
+  if (!source) return null;
+  return VISUAL_SOURCE_OPTIONS.find((item) => item.id === source) ?? null;
+}
+
+export const COLOR_PALETTE_DOTS: Array<{
+  id: ColorFamily;
+  label: string;
+  swatch: string;
+  ring: string;
+}> = [
+  { id: 'red', label: '红', swatch: '#EF4444', ring: 'ring-red-400' },
+  { id: 'orange', label: '橙', swatch: '#F97316', ring: 'ring-orange-400' },
+  { id: 'yellow', label: '黄', swatch: '#EAB308', ring: 'ring-yellow-400' },
+  { id: 'green', label: '绿', swatch: '#22C55E', ring: 'ring-green-400' },
+  { id: 'cyan', label: '青', swatch: '#06B6D4', ring: 'ring-cyan-400' },
+  { id: 'blue', label: '蓝', swatch: '#3B82F6', ring: 'ring-blue-400' },
+  { id: 'purple', label: '紫', swatch: '#8B5CF6', ring: 'ring-violet-400' },
+  { id: 'black', label: '黑', swatch: '#18181B', ring: 'ring-zinc-400' },
+  { id: 'white_gray', label: '白灰', swatch: '#D4D4D8', ring: 'ring-zinc-200' },
+];
+
+export const MEDIA_STEP_LABELS: Record<MediaStepName, string> = {
+  original: '原件',
+  web_capture: '网页抓样',
+  cover: '封面提色',
+  preview: '悬停预览',
+  storyboard: '分镜拼图',
+};
+
+export const MEDIA_STATUS_STYLES: Record<MediaStepStatus, { label: string; className: string }> = {
+  done: { label: '完成', className: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/30' },
+  pending: { label: '排队中', className: 'bg-sky-500/12 text-sky-700 dark:text-sky-300 border-sky-500/30' },
+  pending_desktop: { label: '待补抓', className: 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/30' },
+  running: { label: '处理中', className: 'bg-violet-500/15 text-violet-700 dark:text-violet-200 border-violet-500/35' },
+  failed: { label: '失败', className: 'bg-rose-500/12 text-rose-700 dark:text-rose-300 border-rose-500/30' },
+  skipped: { label: '跳过', className: 'bg-zinc-200/70 dark:bg-zinc-800/70 text-zinc-500 border-zinc-300 dark:border-zinc-700/40' },
+};
+
+export function formatDuration(sec: number | null | undefined): string {
+  if (!sec || !Number.isFinite(sec)) return '';
+  const total = Math.max(0, Math.round(sec));
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+export function extractDomain(url: string | null | undefined): string {
+  if (!url) return '';
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return url;
+  }
+}
+
+export function buildInboxAgentPrompt(): string {
+  return '请使用 VisualBrew（`vbrew inbox --json`）帮我整理收件箱里的视觉参考：视频卡控制在每张 1 分钟内高效完成（≤45秒短片单次看 `paths.original`，长视频看 `storyboard.jpg` + `paths.preview` 即可，禁止切多段耗时精读），配方精炼在 900–1500 字（提炼可迁移的配色光影、零死帧规则、通用转场语法、物理缓动参数与 5–8 个关键时间戳），用 `vbrew enrich` 带 `--expected-recipe-hash` 安全写回。';
+}
+
+export function buildReorganizeCardPrompt(
+  cardId: string,
+  title: string,
+  cardType: 'video' | 'web' | 'image' | 'prompt'
+): string {
+  if (cardType === 'video') {
+    return `请重新整理我 VisualBrew 库里的这张视频参考卡（ID: \`${cardId}\`，标题：「${title}」）。先执行 \`vbrew get ${cardId} --json\` 读取最新信息和 \`recipe_hash\`。高效原则：若视频 ≤ 45 秒可直接单次观看 \`paths.original\`；若为长视频，请看 \`paths.storyboard\` + \`paths.preview\`（必要时只对 1–2 个高光转场跑 \`vbrew frames\`），严禁把整段长视频切成很多段耗时精读。请输出 900–1500 字高信噪比的可迁移「风格与动效语法配方」（明确区分：必须迁移的视觉/缓动/防死帧规范 vs 仅供启发的原片桥段示例，附 5–10 条核心 timestamps），最后用 \`vbrew enrich ${cardId} --expected-recipe-hash <hash> --recipe-file ... --json\` 无损写回。`;
+  }
+  return `请重新整理我 VisualBrew 库里的这张参考卡（ID: \`${cardId}\`，标题：「${title}」）。先执行 \`vbrew get ${cardId} --json\` 读取原图/网页 Tokens/备注与 \`recipe_hash\`，精炼输出标题、大白话记忆词、生成方式分类（\`--visual-source\`）、标签与高信噪比 AI 风格配方（DESIGN.md / 生图结构化配方），最后用 \`vbrew enrich ${cardId} --expected-recipe-hash <hash> --recipe-file ... --json\` 无损写回。`;
+}
+
+export function buildReferenceAgentPrompt(
+  cardId: string,
+  title: string,
+  cardType?: 'video' | 'web' | 'image' | 'prompt'
+): string {
+  if (cardType === 'video') {
+    return `请参考我 VisualBrew 库里的这张视频参考卡（ID: \`${cardId}\`，标题：「${title}」）。先执行 \`vbrew get ${cardId} --json\` 读取风格与动效语法配方、精确色值与视觉路径（如果你原生支持看视频也可顺便看 \`paths.original\`/\`paths.preview\` 感受节奏；只支持看图时可对想借鉴的 1–2 处转场用 \`vbrew frames ${cardId} --range ... --fps 4\`）。重要原则：1) **以当前目标主题自身的叙事逻辑与核心内容为主**，只迁移参考片的视觉配色、光影材质、缓动物理与转场手法，**严禁把仅属于原片业务的特定桥段或无关组件生搬硬套**；2) 保持零死帧、真实微交互与声画卡点；3) 首版渲染后复核动效节奏并精修一轮。`;
+  }
+  return `请参考我 VisualBrew 库里的这张视觉卡片（ID: \`${cardId}\`，标题：「${title}」）。先执行 \`vbrew get ${cardId} --json\` 读取完整风格配方、色值、用户备注并查看原图/Tokens，以当前需求自身的逻辑为主，精准还原它的视觉气质与细节。`;
+}

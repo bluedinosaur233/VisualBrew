@@ -1,0 +1,14 @@
+node_modules/
+dist/
+dist-test/
+dist-electron/
+release/
+*.tsbuildinfo
+.DS_Store
+Thumbs.db
+*.log
+.tmp/
+.env
+.env.*
+/VisualBrew.exe
+cookies.txt

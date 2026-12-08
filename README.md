@@ -1,0 +1,140 @@
+# VisualBrew
+
+> *Your Reference Library for the AI Era — brew visual references into AI-ready style & motion recipes.*
+
+VisualBrew 是一个面向 Vibe Coding 与 AI 视觉创作时代的**开源、本地优先、零 API Key** 视觉参考与风格提示词库：
+
+- **桌面端与 CLI 共用进程内核心库（`@visualbrew/core`）**：即使退出桌面软件，你的 Coding Agent 仍可直接通过 `vbrew` CLI 搜库、读卡、抽帧、写回风格配方；
+- **纯文本 `card.md` 为唯一事实来源**：支持字段级并发安全更新与冲突检测（绝不静默覆盖用户备注或 Agent 配方），SQLite（基于 Node 内置 `node:sqlite`，零 C++ 编译依赖）仅作检索加速器，删除后随时 `vbrew reindex` 无损重建；
+- **零 API Key，多 Agent 原生协作**：复用你已有的 Coding Agent（Antigravity / Codex / Claude Code / MiniMax / `.agents`）多模态能力，通过统一 CLI + 标准 [SKILL.md](skills/visualbrew/SKILL.md) 完成网页 `DESIGN.md`、视频 **Motion Grammar（动效语法）**、图像生成提示词的自动拆解与模糊记忆召回。
+
+---
+
+## 核心能力（v0.1）
+
+- **全类型参考收录**：支持网页 URL（Electron 离屏全页截图 + CSS 精确色值与字体提取）、B 站 / YouTube / X 视频（支持全片与 `--clip-range` 精彩片段模式、自动生成 `preview.webm` 与时间码分镜故事板）、本地图片/剪贴板粘贴、以及生图提示词分类（`diffusion` / `code_art` / `design_ui` / `photo_real`）。
+- **动效语法与高精度抽帧**：内置 `vbrew frames <id> --range 00:12-00:15 --fps 4` 为不支持原生看视频的模型生成关键转场高频连拍图；支持在桌面端一键复制「给 Agent 参考」或「深度重整理此卡」指令。
+- **凭印象相关度召回**：支持中英文大白话记忆词、主色系（色块自动聚类）、标签与来源类型混合筛选，搜索时自动按权重相关度排序。
+- **独立浅色/深色桌面画廊**：支持全局快捷键快速收录、拖放收录、视频 HTTP Range 拖拽进度、B 站/X 内置登录与 YouTube `cookies.txt` 合并、多 Agent Skill SHA-256 版本同步与卸载。
+
+---
+
+## Monorepo 结构
+
+```text
+VisualBrew/
+├── packages/
+│   ├── core/               # @visualbrew/core — 唯一核心操作、card.md 解析/锁/字段级冲突检测、SQLite 索引、媒体管线与 Doctor
+│   └── cli/                # @visualbrew/cli  — visualbrew / vbrew 薄壳 CLI（全命令支持 --json）
+├── skills/
+│   └── visualbrew/
+│       └── SKILL.md        # 通用多 Agent 技能说明书（含 DESIGN.md 与 Motion Grammar 规范）
+├── apps/
+│   └── desktop/            # @visualbrew/desktop — Electron + React + Tailwind 浅/深色桌面画廊与网页抓样注入
+├── docs/
+│   └── v1_architecture_mvp.md
+├── scripts/
+│   └── build-win-launcher.mjs  # 可选生成 Windows 静默双击启动器 VisualBrew.exe
+└── tests/
+    └── e2e-acceptance.mjs  # 架构级端到端验收测试（真实 CLI + 真实 Electron BrowserWindow 网页抓样）
+```
+
+---
+
+## 快速开始
+
+> **运行环境要求**：Node.js `>= 22.5.0`（推荐 **Node.js 24**，使用内置 `node:sqlite`，无需 Python / Visual Studio C++ 编译环境）。
+
+### 1. 安装依赖与构建
+
+```bash
+npm install
+npm run build
+```
+
+### 2. 环境自检与安装便携版视频工具（`ffmpeg` / `yt-dlp`）
+
+```bash
+# 全局链接 CLI（推荐，之后可直接使用 vbrew / visualbrew）
+npm link -w @visualbrew/cli
+
+# 检查环境并自动下载便携版 ffmpeg / ffprobe / yt-dlp 到 ~/.visualbrew/bin
+vbrew doctor
+vbrew doctor --install
+```
+
+### 3. 一键接入并管理你的 Coding Agent 技能版本
+
+```bash
+# 查看各 Agent 已安装的 SKILL.md 版本（SHA-256 比对）
+vbrew setup-agent status
+
+# 安装到指定 Agent（antigravity / minimax / codex / claude / agents）
+vbrew setup-agent antigravity
+vbrew setup-agent codex
+vbrew setup-agent claude
+
+# 一键将所有已安装的 Agent 技能同步到最新版 / 或卸载指定目标
+vbrew setup-agent sync
+vbrew setup-agent uninstall codex
+```
+
+### 4. 启动独立桌面画廊
+
+```bash
+# 开发模式（Vite + Electron）
+npm run dev:desktop
+
+# 或直接运行已构建版本
+npm run start -w @visualbrew/desktop
+
+# Windows 可选：在根目录生成带图标的双击静默启动器 VisualBrew.exe
+npm run build:exe
+```
+
+---
+
+## 常用 CLI 命令（全部支持 `--json`）
+
+```bash
+# 极速收录（网页 / B站 / YouTube / X / 本地图片视频 / 风格提示词）
+vbrew add "https://linear.app" --note "暗黑克制网格与紫光" --json
+vbrew add "https://www.bilibili.com/video/BV1xxxxxx" --clip-range "00:12-00:25" --json
+
+# 查看收件箱待整理卡片（含视觉文件路径与 recipe_hash）
+vbrew inbox --json
+
+# 读取单张卡片完整内容与路径
+vbrew get <id> --json
+
+# 提取视频某段关键转场的高频连拍图（供仅支持看图的 Agent 精细拆解动效）
+vbrew frames <id> --range 00:12-00:15 --fps 4 --json
+
+# Agent 补丁式写回风格配方（并发安全，绝不覆盖 user_note，同段落冲突报 CONFLICT）
+vbrew enrich <id> --title "..." --tags "暗黑科技,Linear风" --plain-memory "..." --recipe-file recipe.md --expected-recipe-hash <hash> --json
+
+# 模糊大白话 + 色系 + 标签混合检索（有关键词时默认按相关度排序）
+vbrew search --q "黑底 紫光 Linear" --color purple --json
+
+# 续跑缺失/失败的本地媒体任务
+vbrew process [id] --json
+
+# 删除 SQLite 后从纯文本文件夹全量重建索引
+vbrew reindex --json
+```
+
+---
+
+## 测试与验证
+
+```bash
+npm test          # 运行 @visualbrew/core 与 @visualbrew/cli 全部单元测试
+npm run test:e2e  # 运行架构级端到端验收测试（CLI + 真实 Electron 网页抓样 + 并发冲突 + SQLite 重建）
+npm run typecheck # 全仓 TypeScript 严格类型检查
+```
+
+---
+
+## License
+
+[MIT](LICENSE)

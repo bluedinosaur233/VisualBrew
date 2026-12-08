@@ -1,0 +1,132 @@
+import type {
+  CardRecord,
+  CardSummary,
+  DoctorReport,
+  ProcessMediaResult,
+  SyncIndexResult,
+} from '@visualbrew/core';
+import type { SetupAgentResult } from './setup-agent.js';
+
+export function printJson(data: unknown): void {
+  process.stdout.write(JSON.stringify(data, null, 2) + '\n');
+}
+
+export function formatCardRecordHuman(rec: CardRecord): string {
+  const fm = rec.card.frontmatter;
+  const lines: string[] = [
+    `ID:           ${fm.id}`,
+    `Title:        ${fm.title}`,
+    `Type:         ${fm.type}${fm.video_mode ? ` (${fm.video_mode}${fm.clip_range ? ` ${fm.clip_range}` : ''})` : ''}`,
+    `Status:       ${fm.status} (rev ${fm.revision}, recipe_hash=${rec.recipe_hash})`,
+    `Platform:     ${fm.source_platform}${fm.source_url ? ` · ${fm.source_url}` : ''}`,
+  ];
+  if (fm.dominant_colors.length > 0) {
+    lines.push(
+      `Colors:       ${fm.dominant_colors.join(', ')} [${fm.color_families.join(', ')}]`
+    );
+  }
+  if (fm.tags.length > 0) {
+    lines.push(`Tags:         ${fm.tags.join(', ')}`);
+  }
+  if (fm.mood.length > 0) {
+    lines.push(`Mood:         ${fm.mood.join(', ')}`);
+  }
+  if (fm.user_note) {
+    lines.push(`User Note:    ${fm.user_note}`);
+  }
+  if (fm.plain_memory) {
+    lines.push(`Plain Memory: ${fm.plain_memory}`);
+  }
+
+  const stepsStr = Object.entries(rec.media_job.steps)
+    .map(([k, v]) => `${k}=${v.status}`)
+    .join(', ');
+  lines.push(`Media Steps:  ${stepsStr}`);
+  lines.push(`Card File:    ${rec.paths.cardMd}`);
+  if (rec.paths.original) lines.push(`Original:     ${rec.paths.original}`);
+  if (rec.paths.preview) lines.push(`Preview:      ${rec.paths.preview}`);
+  if (rec.paths.cover) lines.push(`Cover:        ${rec.paths.cover}`);
+  if (rec.paths.storyboard) lines.push(`Storyboard:   ${rec.paths.storyboard}`);
+  if (rec.paths.webTokens) lines.push(`Web Tokens:   ${rec.paths.webTokens}`);
+
+  if (rec.card.source_prompt) {
+    lines.push('', '--- Source Prompt ---', rec.card.source_prompt);
+  }
+  if (rec.card.vibe_recipe) {
+    lines.push('', '--- AI Vibe Recipe ---', rec.card.vibe_recipe);
+  }
+  if (rec.card.timestamps) {
+    lines.push('', '--- Timestamps ---', rec.card.timestamps);
+  }
+  return lines.join('\n');
+}
+
+export function formatCardListHuman(cards: CardSummary[]): string {
+  if (cards.length === 0) {
+    return 'No matching cards found.';
+  }
+  return cards
+    .map((c) => {
+      const mode = c.video_mode ? `:${c.video_mode}` : '';
+      const clip = c.clip_range ? ` [${c.clip_range}]` : '';
+      const tags = c.tags.length > 0 ? `  #${c.tags.join(' #')}` : '';
+      const mediaFlags = Object.entries(c.media_state)
+        .filter(([, s]) => s !== 'skipped' && s !== 'done')
+        .map(([k, s]) => `${k}:${s}`)
+        .join(', ');
+      const pendingNote = mediaFlags ? `  (${mediaFlags})` : '';
+      return `[${c.status}] ${c.id}  (${c.type}${mode}${clip})  ${c.title}${tags}${pendingNote}`;
+    })
+    .join('\n');
+}
+
+export function formatProcessMediaHuman(res: ProcessMediaResult): string {
+  if (res.processed.length === 0) {
+    return 'No pending media steps to process.';
+  }
+  return res.processed
+    .map((p) => {
+      const exec = p.executed_steps.length > 0 ? p.executed_steps.join(', ') : 'none';
+      const failed =
+        p.failed_steps.length > 0
+          ? ` | failed: ${p.failed_steps.map((f) => `${f.step}(${f.error})`).join('; ')}`
+          : '';
+      return `${p.card_id}: executed=[${exec}]${failed}`;
+    })
+    .join('\n');
+}
+
+export function formatSyncHuman(res: SyncIndexResult): string {
+  return `Reindex (${res.mode}) complete in ${res.duration_ms}ms: indexed=${res.indexed}, updated=${res.updated}, removed=${res.removed}, total=${res.total}`;
+}
+
+export function formatDoctorHuman(report: DoctorReport): string {
+  const fmtTool = (t: DoctorReport['tools']['ffmpeg']) =>
+    t.available
+      ? `OK (${t.source}: ${t.path}${t.version ? ` · ${t.version}` : ''})`
+      : 'MISSING (run `vbrew doctor --install`)';
+
+  return [
+    `VisualBrew Doctor`,
+    `Library Path:       ${report.library_path} (${report.library_exists ? 'OK' : 'MISSING'})`,
+    `SQLite Index:       ${report.sqlite_exists ? 'OK' : 'NOT YET BUILT'} (indexed=${report.sqlite_card_count}, disk=${report.disk_card_count})`,
+    `Portable Bin Dir:   ${report.portable_bin_dir}`,
+    `ffmpeg:             ${fmtTool(report.tools.ffmpeg)}`,
+    `ffprobe:            ${fmtTool(report.tools.ffprobe)}`,
+    `yt-dlp:             ${fmtTool(report.tools.ytDlp)}`,
+    `Pending Media:      ${report.pending_media_cards} card(s)`,
+    `Pending Desktop:    ${report.pending_desktop_cards} card(s)`,
+    `Overall Status:     ${report.healthy ? 'HEALTHY' : 'NEEDS ATTENTION'}`,
+  ].join('\n');
+}
+
+export function formatSetupAgentHuman(res: SetupAgentResult): string {
+  const lines = ['VisualBrew Agent Skill Setup:'];
+  for (const e of res.entries) {
+    lines.push(
+      `  [${e.dry_run ? 'DRY-RUN' : 'INSTALLED'}] ${e.target} -> ${e.destination}`
+    );
+  }
+  lines.push('', 'Optional AGENTS.md snippet:', '', res.agents_md_snippet);
+  return lines.join('\n');
+}

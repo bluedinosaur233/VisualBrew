@@ -1,0 +1,30 @@
+{
+  "name": "visualbrew",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Brew visual references into AI-ready style recipes.",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "build": "npm run build -w @visualbrew/core && npm run build -w @visualbrew/cli && npm run build -w @visualbrew/desktop",
+    "build:core": "npm run build -w @visualbrew/core",
+    "build:cli": "npm run build -w @visualbrew/cli",
+    "build:desktop": "npm run build -w @visualbrew/desktop",
+    "build:exe": "node scripts/build-win-launcher.mjs",
+    "test": "npm run test -w @visualbrew/core && npm run test -w @visualbrew/cli",
+    "test:core": "npm run test -w @visualbrew/core",
+    "test:cli": "npm run test -w @visualbrew/cli",
+    "test:e2e": "node tests/e2e-acceptance.mjs",
+    "dev:desktop": "npm run dev -w @visualbrew/desktop",
+    "typecheck": "npm run typecheck -w @visualbrew/core && npm run typecheck -w @visualbrew/cli && npm run typecheck -w @visualbrew/desktop"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.8.2"
+  }
+}
