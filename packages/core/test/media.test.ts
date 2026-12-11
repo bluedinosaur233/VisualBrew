@@ -161,6 +161,46 @@ test('buildYtDlpArgs handles full video and clip_range sections accurately', () 
   );
 });
 
+test('video_quality maps to the matching yt-dlp format selector and persists in .visualbrew/config.json', () => {
+  const base = {
+    url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    outputTemplate: 'C:/tmp/original.tmp.%(ext)s',
+    videoMode: 'full' as const,
+    clipRange: null,
+    ffmpegDir: null,
+  };
+  const formatOf = (quality: 'best' | '1080p' | '720p'): string => {
+    const args = buildYtDlpArgs({ ...base, quality });
+    const idx = args.indexOf('-f');
+    assert.ok(idx >= 0);
+    return args[idx + 1];
+  };
+
+  assert.equal(formatOf('best'), 'bv*+ba/b');
+  assert.equal(formatOf('1080p'), 'bv*[height<=1080]+ba/b[height<=1080]/b');
+  assert.equal(formatOf('720p'), 'bv*[height<=720]+ba/b[height<=720]/b');
+
+  const lib = makeTempDir();
+  const core = createVisualBrewCore({ libraryPath: lib });
+  try {
+    assert.equal(core.getConfig().video_quality, '1080p');
+
+    core.updateConfig({ video_quality: '720p', shortcut: 'CommandOrControl+Alt+V' });
+
+    const persisted = JSON.parse(
+      fs.readFileSync(path.join(lib, '.visualbrew', 'config.json'), 'utf8')
+    );
+    assert.equal(persisted.video_quality, '720p');
+    assert.equal(persisted.shortcut, 'CommandOrControl+Alt+V');
+
+    // 下载时实时读取配置：新清晰度立即对后续下载生效
+    assert.equal(core.getConfig().video_quality, '720p');
+  } finally {
+    core.close();
+    fs.rmSync(lib, { recursive: true, force: true });
+  }
+});
+
 test('partial failure in media pipeline resumes only failed steps without re-running completed steps', async () => {
   const lib = makeTempDir();
   let originalRuns = 0;

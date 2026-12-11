@@ -51,6 +51,9 @@ const api = {
 
   openQuickCapture: () => ipcRenderer.invoke('window:openQuickCapture'),
   closeQuickCapture: () => ipcRenderer.invoke('window:closeQuickCapture'),
+  updateGlobalShortcut: (accelerator: string) =>
+    ipcRenderer.invoke('shortcut:update', accelerator),
+  getDefaultShortcut: () => ipcRenderer.invoke('shortcut:getDefault'),
 
   openAuthLoginWindow: (site: 'bilibili' | 'x') =>
     ipcRenderer.invoke('auth:openLoginWindow', site),

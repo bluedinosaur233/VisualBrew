@@ -6,8 +6,10 @@ import {
   Database,
   Download,
   FolderOpen,
+  Keyboard,
   Moon,
   RefreshCw,
+  RotateCcw,
   Sun,
   Wrench,
   X,
@@ -18,6 +20,7 @@ import type {
   DoctorReport,
   LibraryInfo,
 } from '../types/electron';
+import { captureShortcutFromEvent } from '../lib/shortcut';
 
 interface SettingsModalProps {
   libraryInfo: LibraryInfo | null;
@@ -42,6 +45,27 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [reindexing, setReindexing] = React.useState(false);
   const [loggingInSite, setLoggingInSite] = React.useState<string | null>(null);
   const [copiedGenericPrompt, setCopiedGenericPrompt] = React.useState(false);
+  const [recording, setRecording] = React.useState(false);
+  const [shortcutBusy, setShortcutBusy] = React.useState(false);
+  const [shortcutError, setShortcutError] = React.useState<string | null>(null);
+  const [defaultShortcut, setDefaultShortcut] = React.useState('CommandOrControl+Shift+V');
+  const [effectiveShortcut, setEffectiveShortcut] = React.useState<string | null>(null);
+
+  const currentShortcut = effectiveShortcut ?? libraryInfo?.config.shortcut ?? '';
+
+  React.useEffect(() => {
+    void window.visualbrew
+      .getDefaultShortcut()
+      .then(setDefaultShortcut)
+      .catch(() => {
+        // 读取默认值失败时保留内置兜底值
+      });
+  }, []);
+
+  React.useEffect(() => {
+    // 切换素材库后以新库配置为准
+    setEffectiveShortcut(null);
+  }, [libraryInfo?.library_path]);
 
   const handleChooseLibrary = async () => {
     const next = await window.visualbrew.chooseLibraryDirectory();
@@ -200,6 +224,72 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     }
   };
 
+  const applyShortcut = React.useCallback(
+    async (accelerator: string) => {
+      setShortcutBusy(true);
+      setShortcutError(null);
+      try {
+        const res = await window.visualbrew.updateGlobalShortcut(accelerator);
+        setEffectiveShortcut(res.shortcut);
+        if (res.ok) {
+          onToast(`全局快捷键已更新为 ${res.shortcut}，立即生效`);
+        } else {
+          const msg = res.error || '全局快捷键注册失败';
+          setShortcutError(msg);
+          onToast(msg);
+        }
+        await onRefreshAll();
+      } catch (err) {
+        const msg = `快捷键更新失败：${err instanceof Error ? err.message : String(err)}`;
+        setShortcutError(msg);
+        onToast(msg);
+      } finally {
+        setShortcutBusy(false);
+      }
+    },
+    [onRefreshAll, onToast]
+  );
+
+  React.useEffect(() => {
+    if (!recording) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.repeat) return;
+      const result = captureShortcutFromEvent(e);
+      if (result.status === 'pending') return;
+      setRecording(false);
+      if (result.status === 'cancel') return;
+      if (result.status === 'invalid') {
+        setShortcutError(result.reason);
+        onToast(result.reason);
+        return;
+      }
+      void applyShortcut(result.accelerator);
+    };
+    const onBlur = () => setRecording(false);
+    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, [recording, applyShortcut, onToast]);
+
+  const handleVideoQualityChange = async (
+    quality: 'best' | '1080p' | '720p'
+  ) => {
+    try {
+      await window.visualbrew.updateLibraryConfig({ video_quality: quality });
+      await onRefreshAll();
+      onToast(
+        `视频下载清晰度已保存为 ${quality === 'best' ? '最佳画质' : quality}，对新收录的视频生效`
+      );
+    } catch (err) {
+      onToast(`保存失败：${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
   const renderToolRow = (
     label: string,
     tool?: DoctorReport['tools']['ffmpeg']
@@ -274,6 +364,76 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <Moon className="w-3.5 h-3.5" />
                 深色
               </button>
+            </div>
+          </section>
+
+          {/* Global Shortcut & Video Download Quality */}
+          <section className="rounded-xl bg-zinc-50 dark:bg-[#161621] border border-zinc-200/80 dark:border-white/[0.07] p-4 space-y-3">
+            <div className="flex items-center gap-2 text-xs font-semibold text-zinc-900 dark:text-zinc-200">
+              <Keyboard className="w-4 h-4 text-violet-500" />
+              <span>全局快捷键与视频下载清晰度</span>
+            </div>
+
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-xs text-zinc-700 dark:text-zinc-300">
+                  全局快速收录快捷键
+                </div>
+                <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+                  在任意软件里按下组合键即可唤起快速收录窗口；默认 {defaultShortcut}
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShortcutError(null);
+                    setRecording((prev) => !prev);
+                  }}
+                  disabled={shortcutBusy}
+                  className={`h-8 min-w-[210px] px-3 rounded-lg border font-mono text-xs transition-colors cursor-pointer disabled:opacity-50 ${
+                    recording
+                      ? 'bg-violet-600 text-white border-violet-500'
+                      : 'bg-white dark:bg-black/40 border-zinc-200 dark:border-white/[0.08] text-zinc-800 dark:text-zinc-200 hover:border-violet-400'
+                  }`}
+                >
+                  {recording ? '请按下组合键（Esc 取消）' : currentShortcut || '未设置'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void applyShortcut(defaultShortcut)}
+                  disabled={shortcutBusy || recording || currentShortcut === defaultShortcut}
+                  className="h-8 px-2.5 rounded-lg text-xs bg-zinc-100 hover:bg-zinc-200 dark:bg-white/[0.06] dark:hover:bg-white/[0.12] text-zinc-700 dark:text-zinc-200 disabled:opacity-50 flex items-center gap-1 cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>恢复默认</span>
+                </button>
+              </div>
+            </div>
+
+            {shortcutError && (
+              <div className="text-[11px] text-rose-600 dark:text-rose-300 bg-rose-500/10 border border-rose-500/25 rounded-lg px-2.5 py-1.5">
+                {shortcutError}
+              </div>
+            )}
+
+            <div className="flex items-center justify-between gap-3 text-xs pt-3 border-t border-zinc-200/80 dark:border-white/[0.06]">
+              <span className="text-zinc-500 dark:text-zinc-400">
+                视频下载清晰度（对之后新下载的视频生效）
+              </span>
+              <select
+                value={libraryInfo?.config.video_quality || '1080p'}
+                onChange={(e) =>
+                  void handleVideoQualityChange(
+                    e.target.value as 'best' | '1080p' | '720p'
+                  )
+                }
+                className="h-8 px-2.5 rounded-lg bg-white dark:bg-black/40 border border-zinc-200 dark:border-white/[0.08] text-xs text-zinc-800 dark:text-zinc-200 outline-none"
+              >
+                <option value="best">最佳画质（不限分辨率）</option>
+                <option value="1080p">1080p 以内</option>
+                <option value="720p">720p 以内</option>
+              </select>
             </div>
           </section>
 

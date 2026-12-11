@@ -11,12 +11,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  DEFAULT_LIBRARY_CONFIG,
   type ProcessMediaOptions,
   type VisualBrewCore,
   createVisualBrewCore,
   getItemsRootDir,
 } from '@visualbrew/core';
 import { registerIpcHandlers } from './ipc.js';
+import { createShortcutManager } from './shortcut.js';
 import { ElectronWebCaptureProvider } from './web-capture.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -287,21 +289,24 @@ function setupTray(): void {
   }
 }
 
-function registerShortcuts(): void {
-  if (IS_HEADLESS_SMOKE) return;
-  const shortcut = core.getConfig().shortcut || 'CommandOrControl+Shift+V';
-  try {
-    globalShortcut.register(shortcut, () => {
-      if (quickCaptureWindow && !quickCaptureWindow.isDestroyed() && quickCaptureWindow.isVisible()) {
-        quickCaptureWindow.hide();
-      } else {
-        openQuickCapture();
-      }
-    });
-  } catch (err) {
-    console.warn(`[VisualBrew] Failed to register global shortcut ${shortcut}:`, err);
+function toggleQuickCapture(): void {
+  if (quickCaptureWindow && !quickCaptureWindow.isDestroyed() && quickCaptureWindow.isVisible()) {
+    quickCaptureWindow.hide();
+  } else {
+    openQuickCapture();
   }
 }
+
+const shortcutManager = createShortcutManager({
+  backend: globalShortcut,
+  defaultShortcut: DEFAULT_LIBRARY_CONFIG.shortcut,
+  getConfiguredShortcut: () => core.getConfig().shortcut,
+  persistShortcut: (accelerator) => {
+    core.updateConfig({ shortcut: accelerator });
+  },
+  onTrigger: toggleQuickCapture,
+  enabled: !IS_HEADLESS_SMOKE,
+});
 
 const MIME_TYPES: Record<string, string> = {
   '.mp4': 'video/mp4',
@@ -484,6 +489,7 @@ if (!gotSingleInstanceLock) {
       notifyLibraryChanged: broadcastLibraryChanged,
       openQuickCapture,
       closeQuickCapture,
+      updateGlobalShortcut: (accelerator: string) => shortcutManager.update(accelerator),
       isWatcherActive: () => Boolean(itemsWatcher),
     });
 
@@ -504,7 +510,7 @@ if (!gotSingleInstanceLock) {
 
     mainWindow = createMainWindow();
     setupTray();
-    registerShortcuts();
+    shortcutManager.start();
     startItemsWatcher();
 
     // Auto-resume offline pending_desktop web captures & any missing/failed media steps!
