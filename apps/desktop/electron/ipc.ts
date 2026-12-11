@@ -12,6 +12,7 @@ import {
   type UpdateOptions,
   type VisualBrewCore,
   type VisualBrewLibraryConfig,
+  DEFAULT_LIBRARY_CONFIG,
   VisualBrewConflictError,
   atomicWriteFileSync,
   getLibraryMetaDir,
@@ -19,6 +20,7 @@ import {
   sha256Hex,
   writeGlobalConfig,
 } from '@visualbrew/core';
+import type { ShortcutUpdateResult } from './shortcut.js';
 
 export interface DesktopIpcContext {
   getCore: () => VisualBrewCore;
@@ -27,6 +29,8 @@ export interface DesktopIpcContext {
   notifyLibraryChanged: (reason?: string) => void;
   openQuickCapture: () => void;
   closeQuickCapture: () => void;
+  updateGlobalShortcut: (accelerator: string) => ShortcutUpdateResult;
+  setShortcutRecording: (recording: boolean) => void;
   isWatcherActive: () => boolean;
 }
 
@@ -455,9 +459,31 @@ export function registerIpcHandlers(ctx: DesktopIpcContext): void {
   ipcMain.handle(
     'library:updateConfig',
     (_e, patch: Partial<VisualBrewLibraryConfig>) => {
-      return ctx.getCore().updateConfig(patch);
+      // shortcut 必须走注册/回滚链路，避免配置值与实际生效的全局快捷键不一致
+      const { shortcut, ...rest } = patch ?? {};
+      if (shortcut !== undefined) {
+        const res = ctx.updateGlobalShortcut(shortcut);
+        if (!res.ok) {
+          throw new Error(res.error ?? '全局快捷键注册失败');
+        }
+      }
+      if (Object.keys(rest).length === 0) {
+        return ctx.getCore().getConfig();
+      }
+      return ctx.getCore().updateConfig(rest);
     }
   );
+
+  ipcMain.handle('shortcut:update', (_e, accelerator: string) => {
+    return ctx.updateGlobalShortcut(accelerator);
+  });
+
+  ipcMain.handle('shortcut:setRecording', (_e, recording: boolean) => {
+    ctx.setShortcutRecording(Boolean(recording));
+    return true;
+  });
+
+  ipcMain.handle('shortcut:getDefault', () => DEFAULT_LIBRARY_CONFIG.shortcut);
 
   ipcMain.handle('library:chooseDirectory', async () => {
     const result = await dialog.showOpenDialog({

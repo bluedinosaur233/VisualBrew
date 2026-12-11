@@ -216,6 +216,14 @@ export interface LibraryInfo {
   };
 }
 
+export interface ShortcutUpdateResult {
+  ok: boolean;
+  shortcut: string;
+  default_shortcut: string;
+  error?: string;
+  rolled_back?: boolean;
+}
+
 export interface VisualBrewBridge {
   searchCards: (options?: Record<string, unknown>) => Promise<CardSummary[]>;
   getCard: (cardId: string) => Promise<CardDetailRecord>;
@@ -267,6 +275,9 @@ export interface VisualBrewBridge {
   copyText: (text: string) => Promise<boolean>;
   openQuickCapture: () => Promise<boolean>;
   closeQuickCapture: () => Promise<boolean>;
+  updateGlobalShortcut: (accelerator: string) => Promise<ShortcutUpdateResult>;
+  setShortcutRecording: (recording: boolean) => Promise<boolean>;
+  getDefaultShortcut: () => Promise<string>;
   openAuthLoginWindow: (
     site: 'bilibili' | 'x'
   ) => Promise<{
