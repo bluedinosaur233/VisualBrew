@@ -24,6 +24,7 @@ export interface ShortcutManagerOptions {
 export interface ShortcutManager {
   start(): void;
   update(next: string): ShortcutUpdateResult;
+  setPaused(paused: boolean): void;
   stop(): void;
 }
 
@@ -40,6 +41,8 @@ export function createShortcutManager(options: ShortcutManagerOptions): Shortcut
   const { backend, defaultShortcut, getConfiguredShortcut, persistShortcut, onTrigger } = options;
   const enabled = options.enabled !== false;
   let registered: string | null = null;
+  let paused = false;
+  let suspendedShortcut: string | null = null;
 
   const configured = (): string => (getConfiguredShortcut() || defaultShortcut).trim();
 
@@ -86,6 +89,28 @@ export function createShortcutManager(options: ShortcutManagerOptions): Shortcut
       }
     },
 
+    setPaused(nextPaused) {
+      if (!enabled) return;
+      if (nextPaused) {
+        if (paused) return;
+        paused = true;
+        if (registered) {
+          suspendedShortcut = registered;
+          tryUnregister(registered);
+          registered = null;
+        }
+        return;
+      }
+
+      if (!paused) return;
+      paused = false;
+      const toRestore = suspendedShortcut;
+      suspendedShortcut = null;
+      if (!registered && toRestore) {
+        restore(toRestore);
+      }
+    },
+
     update(nextRaw) {
       const next = typeof nextRaw === 'string' ? nextRaw.trim() : '';
 
@@ -105,12 +130,31 @@ export function createShortcutManager(options: ShortcutManagerOptions): Shortcut
           error: '快捷键不能为空',
         };
       }
+
+      const previous = registered ?? suspendedShortcut;
+      paused = false;
+      suspendedShortcut = null;
+
       if (registered === next) {
-        return { ok: true, shortcut: next, default_shortcut: defaultShortcut };
+        if (configured() === next) {
+          return { ok: true, shortcut: next, default_shortcut: defaultShortcut };
+        }
+        try {
+          persistShortcut(next);
+          return { ok: true, shortcut: next, default_shortcut: defaultShortcut };
+        } catch (err) {
+          return {
+            ok: false,
+            shortcut: configured(),
+            default_shortcut: defaultShortcut,
+            error: `保存配置失败：${toMessage(err)}。`,
+            rolled_back: false,
+          };
+        }
       }
 
-      const previous = registered;
-      if (previous) tryUnregister(previous);
+      if (registered) tryUnregister(registered);
+      registered = null;
 
       const attempt = tryRegister(next);
       if (!attempt.ok) {
@@ -143,6 +187,8 @@ export function createShortcutManager(options: ShortcutManagerOptions): Shortcut
     },
 
     stop() {
+      paused = false;
+      suspendedShortcut = null;
       if (registered) tryUnregister(registered);
       registered = null;
     },

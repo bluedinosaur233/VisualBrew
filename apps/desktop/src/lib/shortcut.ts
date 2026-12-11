@@ -100,7 +100,7 @@ export function captureShortcutFromEvent(e: KeyboardEvent): ShortcutCaptureResul
 
   const parts: string[] = [];
   if (isMacPlatform()) {
-    if (e.metaKey) parts.push('Command');
+    if (e.metaKey) parts.push('CommandOrControl');
     if (e.ctrlKey) parts.push('Control');
   } else {
     if (e.ctrlKey) parts.push('CommandOrControl');

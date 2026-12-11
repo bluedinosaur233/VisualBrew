@@ -490,6 +490,7 @@ if (!gotSingleInstanceLock) {
       openQuickCapture,
       closeQuickCapture,
       updateGlobalShortcut: (accelerator: string) => shortcutManager.update(accelerator),
+      setShortcutRecording: (recording: boolean) => shortcutManager.setPaused(recording),
       isWatcherActive: () => Boolean(itemsWatcher),
     });
 
@@ -523,6 +524,7 @@ if (!gotSingleInstanceLock) {
   app.on('before-quit', () => {
     isQuitting = true;
     stopItemsWatcher();
+    shortcutManager.stop();
     globalShortcut.unregisterAll();
     core.close();
   });

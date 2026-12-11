@@ -276,6 +276,7 @@ export interface VisualBrewBridge {
   openQuickCapture: () => Promise<boolean>;
   closeQuickCapture: () => Promise<boolean>;
   updateGlobalShortcut: (accelerator: string) => Promise<ShortcutUpdateResult>;
+  setShortcutRecording: (recording: boolean) => Promise<boolean>;
   getDefaultShortcut: () => Promise<string>;
   openAuthLoginWindow: (
     site: 'bilibili' | 'x'

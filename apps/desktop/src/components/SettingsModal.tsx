@@ -252,6 +252,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   React.useEffect(() => {
     if (!recording) return;
+    void window.visualbrew.setShortcutRecording(true);
     const onKeyDown = (e: KeyboardEvent) => {
       e.preventDefault();
       e.stopPropagation();
@@ -273,6 +274,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     return () => {
       window.removeEventListener('keydown', onKeyDown, true);
       window.removeEventListener('blur', onBlur);
+      void window.visualbrew.setShortcutRecording(false);
     };
   }, [recording, applyShortcut, onToast]);
 
