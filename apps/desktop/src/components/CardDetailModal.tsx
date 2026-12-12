@@ -5,9 +5,11 @@ import {
   Clock,
   Copy,
   ExternalLink,
+  FileImage,
   FolderOpen,
   ImagePlus,
   LayoutGrid,
+  Monitor,
   Palette,
   Play,
   RefreshCw,
@@ -123,6 +125,59 @@ function parseConflictError(err: unknown): {
   }
 }
 
+type VisualTab = 'player' | 'storyboard' | 'web_cover' | 'web_full' | 'web_tokens';
+
+interface TimestampChip {
+  code: string;
+  seconds: number;
+  note: string;
+}
+
+const TIMECODE_PATTERN = /(\d{1,3}):([0-5]\d)(?::([0-5]\d))?(?:\.(\d{1,3}))?/g;
+
+/** 把 timestamps 文本按行解析为可点击的时间码芯片（每行取第一个 MM:SS(.ms) / HH:MM:SS(.ms)） */
+function parseTimestampChips(raw: string): TimestampChip[] {
+  const chips: TimestampChip[] = [];
+  for (const line of raw.split(/\r?\n/)) {
+    TIMECODE_PATTERN.lastIndex = 0;
+    let match: RegExpExecArray | null;
+    while ((match = TIMECODE_PATTERN.exec(line)) !== null) {
+      const before = line[match.index - 1];
+      const after = line[match.index + match[0].length];
+      // 跳过嵌在更长数字串里的片段（如 1920:1080）
+      if ((before && /[\d:]/.test(before)) || (after && /[\d:]/.test(after))) {
+        continue;
+      }
+      const hasHours = match[3] !== undefined;
+      const hours = hasHours ? Number(match[1]) : 0;
+      const minutes = Number(hasHours ? match[2] : match[1]);
+      const seconds = Number(hasHours ? match[3] : match[2]);
+      const fraction = match[4] ? Number(`0.${match[4]}`) : 0;
+      const beforeText = line.slice(0, match.index).replace(/`+\s*$/, '');
+      const afterText = line.slice(match.index + match[0].length).replace(/^\s*`+/, '');
+      const note = `${beforeText} ${afterText}`
+        .replace(/^\s*(?:[-*+•]|\d+[.)、])\s*/, '')
+        .replace(/^[\s:：\-–—·|>]+/, '')
+        .trim();
+      chips.push({
+        code: match[0],
+        seconds: hours * 3600 + minutes * 60 + seconds + fraction,
+        note,
+      });
+      break;
+    }
+  }
+  return chips;
+}
+
+function visualTabClass(active: boolean): string {
+  return `px-2.5 py-1 rounded-md text-xs flex items-center gap-1.5 cursor-pointer transition-colors ${
+    active
+      ? 'bg-violet-500/15 text-violet-700 dark:text-violet-200 border border-violet-500/35'
+      : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
+  }`;
+}
+
 export const CardDetailModal: React.FC<CardDetailModalProps> = ({
   cardId,
   onClose,
@@ -137,7 +192,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
   const [conflictFields, setConflictFields] = React.useState<string[] | null>(null);
   const [externalNotice, setExternalNotice] = React.useState<string | null>(null);
 
-  const [visualTab, setVisualTab] = React.useState<'primary' | 'secondary'>('primary');
+  const [visualTab, setVisualTab] = React.useState<VisualTab>('player');
   const [recipeTab, setRecipeTab] = React.useState<'recipe' | 'source_prompt'>('recipe');
 
   const [title, setTitle] = React.useState('');
@@ -410,6 +465,48 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
     onToast(`已打点 ${label}，记得点击保存`);
   };
 
+  const timestampChips = React.useMemo(() => parseTimestampChips(timestamps), [timestamps]);
+
+  // 播放器尚未挂载（例如正停在分镜 Tab）时先记下目标秒数，切回播放器后再定位
+  const pendingSeekRef = React.useRef<number | null>(null);
+
+  const seekVideo = React.useCallback((video: HTMLVideoElement, seconds: number) => {
+    const apply = () => {
+      const max = Number.isFinite(video.duration) ? video.duration : seconds;
+      video.currentTime = Math.max(0, Math.min(seconds, max));
+    };
+    if (video.readyState >= 1) {
+      apply();
+    } else {
+      video.addEventListener('loadedmetadata', apply, { once: true });
+    }
+  }, []);
+
+  const handleJumpToTimestamp = (chip: TimestampChip) => {
+    if (!record?.paths.original && !record?.paths.preview) {
+      onToast('视频文件尚未下载完成，暂时无法跳转');
+      return;
+    }
+    const video = videoRef.current;
+    if (video) {
+      seekVideo(video, chip.seconds);
+      onToast(`已跳转到 ${chip.code}`);
+    } else {
+      pendingSeekRef.current = chip.seconds;
+      setVisualTab('player');
+      onToast(`已切回播放器并跳转到 ${chip.code}`);
+    }
+  };
+
+  React.useEffect(() => {
+    if (visualTab !== 'player') return;
+    const pending = pendingSeekRef.current;
+    const video = videoRef.current;
+    if (pending === null || !video) return;
+    pendingSeekRef.current = null;
+    seekVideo(video, pending);
+  }, [visualTab, seekVideo]);
+
   const handleRetryMedia = async (step?: MediaStepName) => {
     setProcessing(true);
     try {
@@ -488,6 +585,13 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
   const coverUrl = window.visualbrew.toMediaUrl(record.paths.cover);
   const storyboardUrl = window.visualbrew.toMediaUrl(record.paths.storyboard);
   const webTokens = record.web_tokens_data;
+  // 网页卡默认沿用原有观感：优先「全页长图」，没有长图时回落到「首屏预览」
+  const webTab: VisualTab =
+    visualTab === 'web_cover' || visualTab === 'web_full' || visualTab === 'web_tokens'
+      ? visualTab
+      : originalUrl
+        ? 'web_full'
+        : 'web_cover';
 
   const activeSteps = (
     Object.entries(record.media_job.steps) as Array<
@@ -622,23 +726,15 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                 {fm.type === 'video' && (
                   <>
                     <button
-                      onClick={() => setVisualTab('primary')}
-                      className={`px-2.5 py-1 rounded-md text-xs flex items-center gap-1.5 cursor-pointer ${
-                        visualTab === 'primary'
-                          ? 'bg-violet-500/15 text-violet-700 dark:text-violet-200 border border-violet-500/35'
-                          : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
-                      }`}
+                      onClick={() => setVisualTab('player')}
+                      className={visualTabClass(visualTab === 'player')}
                     >
                       <Play className="w-3 h-3" />
                       视频播放
                     </button>
                     <button
-                      onClick={() => setVisualTab('secondary')}
-                      className={`px-2.5 py-1 rounded-md text-xs flex items-center gap-1.5 cursor-pointer ${
-                        visualTab === 'secondary'
-                          ? 'bg-violet-500/15 text-violet-700 dark:text-violet-200 border border-violet-500/35'
-                          : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
-                      }`}
+                      onClick={() => setVisualTab('storyboard')}
+                      className={visualTabClass(visualTab === 'storyboard')}
                     >
                       <LayoutGrid className="w-3 h-3" />
                       分镜故事板
@@ -649,25 +745,27 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                 {fm.type === 'web' && (
                   <>
                     <button
-                      onClick={() => setVisualTab('primary')}
-                      className={`px-2.5 py-1 rounded-md text-xs cursor-pointer ${
-                        visualTab === 'primary'
-                          ? 'bg-violet-500/15 text-violet-700 dark:text-violet-200 border border-violet-500/35'
-                          : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
-                      }`}
+                      onClick={() => setVisualTab('web_cover')}
+                      className={visualTabClass(webTab === 'web_cover')}
+                      title="首屏封面（derived/cover.webp）"
                     >
-                      网页高清长图
+                      <Monitor className="w-3 h-3" />
+                      首屏预览
                     </button>
                     <button
-                      onClick={() => setVisualTab('secondary')}
-                      className={`px-2.5 py-1 rounded-md text-xs flex items-center gap-1.5 cursor-pointer ${
-                        visualTab === 'secondary'
-                          ? 'bg-violet-500/15 text-violet-700 dark:text-violet-200 border border-violet-500/35'
-                          : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
-                      }`}
+                      onClick={() => setVisualTab('web_full')}
+                      className={visualTabClass(webTab === 'web_full')}
+                      title="全页高清长图（media/original.png）"
+                    >
+                      <FileImage className="w-3 h-3" />
+                      全页长图
+                    </button>
+                    <button
+                      onClick={() => setVisualTab('web_tokens')}
+                      className={visualTabClass(webTab === 'web_tokens')}
                     >
                       <Palette className="w-3 h-3" />
-                      色值与字体 Tokens
+                      色值与字体
                     </button>
                   </>
                 )}
@@ -685,7 +783,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
 
               <div className="flex items-center gap-2">
                 {fm.type === 'video' &&
-                  visualTab === 'primary' &&
+                  visualTab === 'player' &&
                   (originalUrl || previewUrl) && (
                     <button
                       onClick={handleAddTimestamp}
@@ -707,7 +805,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
 
             {/* Visual Stage */}
             <div className="flex-1 overflow-y-auto p-4 flex items-center justify-center">
-              {fm.type === 'video' && visualTab === 'primary' ? (
+              {fm.type === 'video' && visualTab === 'player' ? (
                 originalUrl || previewUrl ? (
                   <video
                     ref={videoRef}
@@ -725,7 +823,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                     )}
                   </div>
                 )
-              ) : fm.type === 'video' && visualTab === 'secondary' ? (
+              ) : fm.type === 'video' && visualTab === 'storyboard' ? (
                 storyboardUrl ? (
                   <img
                     src={storyboardUrl}
@@ -737,7 +835,35 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                     尚未生成分镜故事板（storyboard.jpg）
                   </div>
                 )
-              ) : fm.type === 'web' && visualTab === 'secondary' ? (
+              ) : fm.type === 'web' && webTab === 'web_cover' ? (
+                coverUrl ? (
+                  <div className="w-full h-full overflow-y-auto flex items-start justify-center">
+                    <img
+                      src={coverUrl}
+                      alt={`${fm.title} 首屏预览`}
+                      className="my-auto max-w-full h-auto rounded-xl border border-black/10 dark:border-white/[0.08] shadow-sm"
+                    />
+                  </div>
+                ) : (
+                  <div className="text-xs text-zinc-500">
+                    尚未生成首屏封面（derived/cover.webp），可点击下方「补做缺失媒体」
+                  </div>
+                )
+              ) : fm.type === 'web' && webTab === 'web_full' ? (
+                originalUrl ? (
+                  <div className="w-full h-full overflow-y-auto flex items-start justify-center">
+                    <img
+                      src={originalUrl}
+                      alt={`${fm.title} 全页长图`}
+                      className="max-w-full h-auto rounded-xl border border-black/10 dark:border-white/[0.08] shadow-sm"
+                    />
+                  </div>
+                ) : (
+                  <div className="text-xs text-zinc-500">
+                    尚未抓取到全页长图（media/original.png），可点击下方「补做缺失媒体」
+                  </div>
+                )
+              ) : fm.type === 'web' && webTab === 'web_tokens' ? (
                 webTokens ? (
                   <div className="w-full h-full overflow-y-auto space-y-5 p-2 self-start">
                     <div>
@@ -1028,6 +1154,28 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                   <label className="block text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mb-1">
                     亮点时间点与笔记 (Timestamps)
                   </label>
+                  {fm.type === 'video' && timestampChips.length > 0 && (
+                    <div className="mb-2 space-y-1">
+                      {timestampChips.map((chip, idx) => (
+                        <button
+                          key={`${chip.code}-${idx}`}
+                          onClick={() => handleJumpToTimestamp(chip)}
+                          title={`点击跳转到 ${chip.code}`}
+                          className="w-full text-left flex items-start gap-2 px-2 py-1.5 rounded-lg bg-zinc-50 hover:bg-violet-50 dark:bg-white/[0.03] dark:hover:bg-violet-500/15 border border-zinc-200 dark:border-white/[0.07] hover:border-violet-500/35 transition-colors cursor-pointer"
+                        >
+                          <span className="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-violet-500/15 text-violet-700 dark:text-violet-200 font-mono text-[11px]">
+                            <Play className="w-2.5 h-2.5" />
+                            {chip.code}
+                          </span>
+                          {chip.note && (
+                            <span className="text-xs text-zinc-700 dark:text-zinc-300 leading-relaxed break-words">
+                              {chip.note}
+                            </span>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   <textarea
                     rows={3}
                     value={timestamps}
