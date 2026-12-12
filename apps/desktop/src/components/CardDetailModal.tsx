@@ -133,9 +133,9 @@ interface TimestampChip {
   note: string;
 }
 
-const TIMECODE_PATTERN = /(\d{1,3}):([0-5]\d)(?::([0-5]\d))?/g;
+const TIMECODE_PATTERN = /(\d{1,3}):([0-5]\d)(?::([0-5]\d))?(?:\.(\d{1,3}))?/g;
 
-/** 把 timestamps 文本按行解析为可点击的时间码芯片（每行取第一个 MM:SS / HH:MM:SS） */
+/** 把 timestamps 文本按行解析为可点击的时间码芯片（每行取第一个 MM:SS(.ms) / HH:MM:SS(.ms)） */
 function parseTimestampChips(raw: string): TimestampChip[] {
   const chips: TimestampChip[] = [];
   for (const line of raw.split(/\r?\n/)) {
@@ -152,6 +152,7 @@ function parseTimestampChips(raw: string): TimestampChip[] {
       const hours = hasHours ? Number(match[1]) : 0;
       const minutes = Number(hasHours ? match[2] : match[1]);
       const seconds = Number(hasHours ? match[3] : match[2]);
+      const fraction = match[4] ? Number(`0.${match[4]}`) : 0;
       const beforeText = line.slice(0, match.index).replace(/`+\s*$/, '');
       const afterText = line.slice(match.index + match[0].length).replace(/^\s*`+/, '');
       const note = `${beforeText} ${afterText}`
@@ -160,7 +161,7 @@ function parseTimestampChips(raw: string): TimestampChip[] {
         .trim();
       chips.push({
         code: match[0],
-        seconds: hours * 3600 + minutes * 60 + seconds,
+        seconds: hours * 3600 + minutes * 60 + seconds + fraction,
         note,
       });
       break;
