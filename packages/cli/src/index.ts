@@ -10,6 +10,8 @@ import {
   type VideoMode,
   type VisualSource,
   VisualBrewConflictError,
+  VISUAL_TERMS,
+  resolveVisualTerm,
   VisualBrewError,
   createVisualBrewCore,
   installPortableTools,
@@ -24,6 +26,7 @@ import {
   formatProcessMediaHuman,
   formatSetupAgentHuman,
   formatSyncHuman,
+  formatVisualTermsHuman,
   printJson,
 } from './format.js';
 import {
@@ -62,6 +65,7 @@ const VALUE_FLAGS = new Set([
   'timestamps-file',
   'tags',
   'mood',
+  'concepts',
   'colors',
   'status',
   'expected-recipe-hash',
@@ -185,8 +189,10 @@ Commands:
   add <url|file|text>      Capture a reference (returns ID & media status immediately)
   inbox                    List cards with status=inbox for Agent organization
   get <id>                 Read full card, media paths, media state, and recipe_hash
-  enrich <id>              Patch AI metadata & vibe recipe (conflict-safe, preserves user_note)
+  terms [name or ID]       List or look up bilingual visual terms and comparison cues
+  enrich <id>              Patch AI metadata and candidate concepts (preserves user_note)
   update <id>              Update user fields (user_note, source_prompt, vibe_recipe, status, etc.)
+    --concepts "a,b"       Edit candidates. Added labels persist, removed ones are rejected.
   search                   Hybrid search across plain memory, tags, prompts, and colors
   process [id]             Run or resume pending/failed local media tasks
   frames <id>              Original-size PNG (--at 00:05.125) or JPG strip (--range 00:05-00:08 --fps 4)
@@ -215,6 +221,18 @@ export async function runCli(argv: string[]): Promise<number> {
   const libraryOverride = getFlag(parsed, 'library');
 
   // Commands that do not require opening the library DB first
+  if (parsed.command === 'terms') {
+    const name = getFlag(parsed, 'q', 'query') ?? parsed.positionals.join(' ');
+    const term = resolveVisualTerm(name);
+    const terms = term ? [term] : name ? [] : VISUAL_TERMS;
+    if (asJson) {
+      printJson({ count: terms.length, terms });
+    } else {
+      process.stdout.write(formatVisualTermsHuman(terms) + '\n');
+    }
+    return 0;
+  }
+
   if (parsed.command === 'setup-agent') {
     if (parsed.booleans.has('print-agents-md')) {
       if (asJson) {
@@ -448,7 +466,7 @@ export async function runCli(argv: string[]): Promise<number> {
         if (!cardId) {
           throw new VisualBrewError(
             'INVALID_ARGUMENT',
-            'Usage: vbrew enrich <id> [--title ...] [--tags ...] [--plain-memory ...] [--recipe-file ...] [--expected-recipe-hash ...]'
+            'Usage: vbrew enrich <id> [--title ...] [--tags ...] [--plain-memory ...] [--concepts ...] [--recipe-file ...] [--expected-recipe-hash ...]'
           );
         }
         const vibeRecipe = readTextOrFile(
@@ -473,6 +491,7 @@ export async function runCli(argv: string[]): Promise<number> {
               | undefined,
             tags: getListFlag(parsed, 'tags'),
             mood: getListFlag(parsed, 'mood'),
+            candidate_concepts: getListFlag(parsed, 'concepts'),
             plain_memory: getFlag(parsed, 'plain-memory'),
             vibe_recipe: vibeRecipe,
             timestamps,
@@ -531,6 +550,7 @@ export async function runCli(argv: string[]): Promise<number> {
             status: getFlag(parsed, 'status') as CardStatus | undefined,
             tags: getListFlag(parsed, 'tags'),
             mood: getListFlag(parsed, 'mood'),
+            candidate_concepts: getListFlag(parsed, 'concepts'),
             dominant_colors: getListFlag(parsed, 'colors'),
             user_note: getFlag(parsed, 'note', 'user-note'),
             plain_memory: getFlag(parsed, 'plain-memory'),

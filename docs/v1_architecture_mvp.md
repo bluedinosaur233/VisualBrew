@@ -90,7 +90,7 @@ VisualBrewLibrary/
         └── derived/
             ├── cover.webp          # 画廊封面缩略图
             ├── storyboard.jpg      # ⭐ 给 Agent 看的带时间戳转场分镜拼图
-            └── web_tokens.json     # 网页类自动抓取的真实色值、字体与 Meta 信息
+            └── web_tokens.json     # 网页色值、CSS 字体候选、局部渲染字体采样与 Meta 信息
 ```
 
 ### 3. `card.md` 的标准结构（兼顾「大白话回忆」与「AI 高精度模仿」）
@@ -204,6 +204,7 @@ sequenceDiagram
 | `vbrew get <id> [--json]` | `core.get`：获取单张卡片全文、媒体状态、所有媒体绝对路径及 `recipe_hash` | Agent 深度阅读参考 |
 | `vbrew enrich <id> ...` | `core.enrich`：仅以补丁方式更新指定元数据与风格配方，走跨进程锁与冲突保护，状态置为 `ready` | Agent 写回分析结果 |
 | `vbrew search [--q] [--type] [--color] [--tag]` | `core.search`：跨大白话、标签、提示词、颜色混合检索 | Agent 模糊召回 |
+| `vbrew terms [名称或 ID]` | `resolveVisualTerm` 解析词表中的名称与别名，`compare` 单列近似概念 | 查询中英文术语、识别依据与出处 |
 | `vbrew process [id]` | `core.processMedia`：手动触发或续跑缺失/失败的本地媒体任务 | 断点续跑 / 排查 |
 | `vbrew reindex` | `core.syncIndex({ full: true })`：从明文文件夹全量重建 SQLite 索引 | 容灾 / 手动改文件后 |
 | `vbrew doctor [--install]` | 检测 `ffmpeg` / `yt-dlp` / 素材库健康度，支持自动下载便携版到 `~/.visualbrew/bin/` | 首次配置与排障 |

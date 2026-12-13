@@ -89,6 +89,29 @@ const EXTRACT_TOKENS_SCRIPT = `
 })();
 `;
 
+// Limit the evidence to the first node of each kind in this particular capture.
+// A CSS stack can be available even when Chromium can't report glyph usage.
+async function sampleFonts(cdp: Electron.Debugger): Promise<WebTokens['font_samples']> {
+  await cdp.sendCommand('DOM.enable');
+  await cdp.sendCommand('CSS.enable');
+  const { root } = await cdp.sendCommand('DOM.getDocument', { depth: 0 });
+  const samples: NonNullable<WebTokens['font_samples']> = [];
+  for (const selector of ['h1', 'p', 'code']) {
+    const { nodeId } = await cdp.sendCommand('DOM.querySelector', { nodeId: root.nodeId, selector });
+    if (!nodeId) continue;
+    const { computedStyle } = await cdp.sendCommand('CSS.getComputedStyleForNode', { nodeId });
+    const family = computedStyle.find((s: { name: string }) => s.name === 'font-family')?.value;
+    if (!family) continue;
+    const usage = await cdp.sendCommand('CSS.getPlatformFontsForNode', { nodeId }).catch(() => null);
+    const names = new Set<string>();
+    for (const font of usage?.fonts ?? []) {
+      if (font.glyphCount > 0 && font.familyName) names.add(font.familyName);
+    }
+    samples.push({ selector, font_family: family, rendered_fonts: names.size ? [...names] : null });
+  }
+  return samples;
+}
+
 export class ElectronWebCaptureProvider implements WebCaptureProvider {
   readonly name = 'electron-browser-window';
 
@@ -178,6 +201,7 @@ export class ElectronWebCaptureProvider implements WebCaptureProvider {
 
       // Capture high-res full page screenshot via CDP (capped at 4800px height), fallback to capturePage
       let pngBuffer: Buffer;
+      let fontSamples: WebTokens['font_samples'];
       try {
         win.webContents.debugger.attach('1.3');
         const captureHeight = Math.max(
@@ -202,6 +226,11 @@ export class ElectronWebCaptureProvider implements WebCaptureProvider {
           ),
         ]);
         pngBuffer = Buffer.from(shot.data, 'base64');
+        // Font inspection is optional. Never discard a successful screenshot on failure.
+        fontSamples = await Promise.race([
+          sampleFonts(win.webContents.debugger).catch(() => undefined),
+          new Promise<undefined>(resolve => setTimeout(resolve, 2000)),
+        ]);
       } catch {
         const nativeImg = await win.webContents.capturePage();
         pngBuffer = nativeImg.toPNG();
@@ -227,6 +256,7 @@ export class ElectronWebCaptureProvider implements WebCaptureProvider {
         background_colors: rawExtracted.background_colors ?? [],
         text_colors: rawExtracted.text_colors ?? [],
         fonts: rawExtracted.fonts ?? [],
+        font_samples: fontSamples,
         viewport: rawExtracted.viewport ?? {
           width: viewportWidth,
           height: viewportHeight,

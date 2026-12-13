@@ -1,4 +1,5 @@
 export * from './types.js';
+export * from './visual-terms.js';
 export * from './fs-utils.js';
 export * from './paths.js';
 export * from './config.js';

@@ -39,6 +39,7 @@ When the user mentions VisualBrew, organizing their visual inbox, recalling a sa
 - Inbox: \`vbrew inbox --json\`
 - Search: \`vbrew search --q "<keywords>" [--color <family>] --json\`
 - Read card + visual file paths: \`vbrew get <id> --json\`
+- Check visual terms with \`vbrew terms --json\`. Respect \`concept_reviews\`, separate observations from judgments and optional suggestions, and treat comparison links as alternatives.
 - Enrich (patch-only with conflict guard): \`vbrew enrich <id> --expected-recipe-hash <hash> --recipe-file <file> --json\`
 - Capture: \`vbrew add "<url|file|prompt>" [--clip-range "00:12-00:25"] --json\``;
 

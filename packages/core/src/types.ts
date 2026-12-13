@@ -83,6 +83,12 @@ export interface MediaJob {
   updated_at: string;
 }
 
+export interface ConceptReview {
+  id: string | null;
+  label: string;
+  decision: 'kept' | 'rejected';
+}
+
 export interface CardFrontmatter {
   id: string;
   title: string;
@@ -101,6 +107,10 @@ export interface CardFrontmatter {
   color_families: ColorFamily[];
   tags: string[];
   mood: string[];
+  /** Unconfirmed concept names proposed during light organize; never treated as verified terms. */
+  candidate_concepts: string[];
+  /** Card-local user edits. Keeping a candidate does not verify a technique. */
+  concept_reviews: ConceptReview[];
   user_note: string;
   plain_memory: string;
   has_source_prompt: boolean;
@@ -161,6 +171,7 @@ export interface CardSummary {
   color_families: ColorFamily[];
   tags: string[];
   mood: string[];
+  candidate_concepts: string[];
   user_note: string;
   plain_memory: string;
   has_source_prompt: boolean;
@@ -169,6 +180,7 @@ export interface CardSummary {
   media_state: Record<MediaStepName, MediaStepStatus>;
   paths: CardMediaPaths;
   score?: number;
+  concept_match?: { id: string; label: string; status: 'candidate' };
 }
 
 export interface WebTokens {
@@ -180,7 +192,13 @@ export interface WebTokens {
   colors: string[];
   background_colors: string[];
   text_colors: string[];
+  /** Legacy aggregate of first CSS choices, not a list of rendered fonts. */
   fonts: string[];
+  font_samples?: Array<{
+    selector: string;
+    font_family: string;
+    rendered_fonts: string[] | null;
+  }>;
   viewport: { width: number; height: number };
   captured_at: string;
   meta?: Record<string, string>;
@@ -247,6 +265,7 @@ export interface EnrichCardPatch {
   visual_source?: VisualSource;
   tags?: string[];
   mood?: string[];
+  candidate_concepts?: string[];
   plain_memory?: string;
   vibe_recipe?: string;
   timestamps?: string;
@@ -275,6 +294,7 @@ export interface UpdateCardPatch {
   color_families?: ColorFamily[];
   tags?: string[];
   mood?: string[];
+  candidate_concepts?: string[];
   user_note?: string;
   plain_memory?: string;
   source_prompt?: string;

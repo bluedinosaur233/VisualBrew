@@ -190,6 +190,33 @@ test('CLI full workflow: add web + video clip -> inbox -> concurrent enrich + co
   }
 });
 
+test('CLI terms, search and user edits use the same vocabulary', () => {
+  const lib = fs.mkdtempSync(path.join(os.tmpdir(), 'vbrew-vocabulary-'));
+  function cli(...args: string[]) {
+    const result = runVbrew([...args, '--library', lib, '--json']);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    return JSON.parse(result.stdout);
+  }
+  try {
+    const [term] = cli('terms', 'Dolly Out').terms;
+    assert.equal(term.zh, '镜头后拉');
+    assert.equal(term.id, 'camera.dolly-out');
+    assert.equal(cli('terms', '模型新词').count, 0);
+    assert.deepEqual(fs.readdirSync(lib), []);
+    const { id } = cli('add', 'https://example.org/');
+    const initial = cli('enrich', id, '--concepts', '镜头后拉');
+    assert.equal(cli('search', '--q', 'Dolly Out').items[0].concept_match.id, term.id);
+    cli('update', id, '--concepts', '后拉观感', '--expected-revision', String(initial.card.frontmatter.revision));
+    cli('enrich', id, '--concepts', 'camera.dolly-out');
+    cli('reindex');
+    assert.equal(cli('search', '--q', 'Dolly Out').count, 0);
+    assert.deepEqual(cli('get', id).card.frontmatter.candidate_concepts, ['后拉观感']);
+    assert.equal(cli('search', '--q', '界面缩小、周围卡片出现').items[0].concept_match.status, 'candidate');
+  } finally {
+    fs.rmSync(lib, { recursive: true, force: true });
+  }
+});
+
 test('CLI setup-agent installs SKILL.md to all target agent directories cleanly', () => {
   const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'vbrew-home-'));
   const fakeCwd = fs.mkdtempSync(path.join(os.tmpdir(), 'vbrew-cwd-'));
@@ -213,6 +240,10 @@ test('CLI setup-agent installs SKILL.md to all target agent directories cleanly'
       assert.match(content, /name: visualbrew/);
       assert.match(content, /pending_desktop/);
       assert.match(content, /CONFLICT/);
+      assert.match(content, /vbrew terms --json/);
+      assert.match(content, /camera\.pull-back-look/);
+      assert.match(content, /rendered_fonts/);
+      assert.match(content, /concept_reviews/);
     }
   } finally {
     fs.rmSync(fakeHome, { recursive: true, force: true });
