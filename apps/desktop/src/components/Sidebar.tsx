@@ -71,7 +71,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     e.stopPropagation();
     await window.visualbrew.copyText(buildInboxAgentPrompt());
     setCopiedInbox(true);
-    onToast('已复制「整理 VisualBrew 收件箱」指令，可直接粘贴给任意 Coding Agent');
+    onToast('已复制「轻整理 VisualBrew 收件箱」指令，可直接粘贴给任意 Coding Agent');
     setTimeout(() => setCopiedInbox(false), 1800);
   };
 
@@ -143,18 +143,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
             <button
               onClick={handleCopyInboxPrompt}
-              title="一键复制给 Coding Agent 整理收件箱的指令"
+              title="一键复制给 Coding Agent 轻整理收件箱的指令（只补可搜索信息，不写配方）"
               className="w-full flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-zinc-100 hover:bg-violet-50 dark:bg-white/[0.03] dark:hover:bg-violet-500/15 text-zinc-700 hover:text-violet-700 dark:text-zinc-300 dark:hover:text-violet-200 border border-zinc-200/80 hover:border-violet-300 dark:border-white/[0.06] dark:hover:border-violet-500/30 transition-all cursor-pointer"
             >
               {copiedInbox ? (
                 <>
                   <Check className="w-3.5 h-3.5 text-emerald-500" />
-                  <span>已复制整理指令</span>
+                  <span>已复制轻整理指令</span>
                 </>
               ) : (
                 <>
                   <Copy className="w-3.5 h-3.5 text-violet-500 dark:text-violet-400" />
-                  <span>复制「整理收件箱」指令</span>
+                  <span>复制「轻整理收件箱」指令</span>
                 </>
               )}
             </button>

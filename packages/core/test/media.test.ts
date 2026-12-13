@@ -257,6 +257,12 @@ test('partial failure in media pipeline resumes only failed steps without re-run
     assert.equal(originalRuns, 1);
     assert.equal(storyboardRuns, 1);
 
+    // 每个步骤都单独记录最近一次耗时（失败的尝试也记录）
+    const jobAfterRun1 = run1.processed[0].media_job;
+    assert.equal(typeof jobAfterRun1.steps.original.duration_ms, 'number');
+    assert.ok((jobAfterRun1.steps.original.duration_ms ?? -1) >= 0);
+    assert.equal(typeof jobAfterRun1.steps.storyboard.duration_ms, 'number');
+
     // Attempt 2: storyboard recovers; original MUST NOT re-run!
     shouldFailStoryboard = false;
     const run2 = await core.processMedia({ cardId: id });
@@ -267,6 +273,7 @@ test('partial failure in media pipeline resumes only failed steps without re-run
 
     const finalRec = core.get(id);
     assert.equal(finalRec.media_job.steps.storyboard.status, 'done');
+    assert.equal(typeof finalRec.media_job.steps.storyboard.duration_ms, 'number');
     assert.equal(finalRec.media_job.clip_range, '00:05-00:15');
   } finally {
     core.close();

@@ -68,6 +68,7 @@ const VALUE_FLAGS = new Set([
   'concepts',
   'colors',
   'status',
+  'elapsed-ms',
   'expected-recipe-hash',
   'expected-revision',
   'q',
@@ -187,10 +188,10 @@ Usage:
 
 Commands:
   add <url|file|text>      Capture a reference (returns ID & media status immediately)
-  inbox                    List cards with status=inbox for Agent organization
+  inbox                    List cards with status=inbox for light organization
   get <id>                 Read full card, media paths, media state, and recipe_hash
   terms [name or ID]       List or look up bilingual visual terms and comparison cues
-  enrich <id>              Patch AI metadata and candidate concepts (preserves user_note)
+  enrich <id>              Patch light-organization metadata (conflict-safe); a vibe recipe is optional
   update <id>              Update user fields (user_note, source_prompt, vibe_recipe, status, etc.)
     --concepts "a,b"       Edit candidates. Added labels persist, removed ones are rejected.
   search                   Hybrid search across plain memory, tags, prompts, and colors
@@ -466,7 +467,7 @@ export async function runCli(argv: string[]): Promise<number> {
         if (!cardId) {
           throw new VisualBrewError(
             'INVALID_ARGUMENT',
-            'Usage: vbrew enrich <id> [--title ...] [--tags ...] [--plain-memory ...] [--concepts ...] [--recipe-file ...] [--expected-recipe-hash ...]'
+            'Usage: vbrew enrich <id> [--title ...] [--tags ...] [--plain-memory ...] [--concepts ...] [--timestamps-file ... --append-timestamps] [--elapsed-ms ...] [--recipe-file ...] [--expected-recipe-hash ...]'
           );
         }
         const vibeRecipe = readTextOrFile(
@@ -481,6 +482,17 @@ export async function runCli(argv: string[]): Promise<number> {
         const expectedRevision = expRevRaw
           ? Number.parseInt(expRevRaw, 10)
           : undefined;
+        const elapsedRaw = getFlag(parsed, 'elapsed-ms');
+        const elapsedMs = elapsedRaw !== undefined ? Number(elapsedRaw) : undefined;
+        if (
+          elapsedMs !== undefined &&
+          (!Number.isFinite(elapsedMs) || elapsedMs < 0)
+        ) {
+          throw new VisualBrewError(
+            'INVALID_ARGUMENT',
+            '--elapsed-ms must be a non-negative number of milliseconds'
+          );
+        }
 
         const record = await core.enrich(
           cardId,
@@ -496,11 +508,13 @@ export async function runCli(argv: string[]): Promise<number> {
             vibe_recipe: vibeRecipe,
             timestamps,
             dominant_colors: getListFlag(parsed, 'colors'),
+            organize_elapsed_ms: elapsedMs,
             status: (getFlag(parsed, 'status') as CardStatus | undefined) ?? 'ready',
           },
           {
             expectedRecipeHash: getFlag(parsed, 'expected-recipe-hash'),
             expectedRevision,
+            appendTimestamps: parsed.booleans.has('append-timestamps'),
           }
         );
 

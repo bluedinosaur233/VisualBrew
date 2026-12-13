@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   AlertTriangle,
+  BookOpen,
   Check,
   Clock,
   Copy,
@@ -28,9 +29,11 @@ import {
   MEDIA_STATUS_STYLES,
   MEDIA_STEP_LABELS,
   VISUAL_SOURCE_OPTIONS,
+  buildBreakdownAgentPrompt,
   buildReferenceAgentPrompt,
   buildReorganizeCardPrompt,
-  formatDuration,
+  formatPlaybackTime,
+  parseRangeSeconds,
 } from '../lib/constants';
 
 interface CardDetailModalProps {
@@ -208,6 +211,10 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
   const [sourcePrompt, setSourcePrompt] = React.useState('');
   const [vibeRecipe, setVibeRecipe] = React.useState('');
   const [timestamps, setTimestamps] = React.useState('');
+
+  const [breakdownScope, setBreakdownScope] = React.useState<'whole' | 'range'>('whole');
+  const [rangeStart, setRangeStart] = React.useState('');
+  const [rangeEnd, setRangeEnd] = React.useState('');
 
   const [copiedId, setCopiedId] = React.useState<string | null>(null);
   const videoRef = React.useRef<HTMLVideoElement | null>(null);
@@ -482,12 +489,53 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
 
   const handleAddTimestamp = () => {
     const sec = videoRef.current?.currentTime ?? 0;
-    const label = formatDuration(sec) || '00:00';
+    const label = formatPlaybackTime(sec);
     const next = timestamps.trim()
       ? `${timestamps.trim()}\n- \`${label}\` 亮点备注`
       : `- \`${label}\` 亮点备注`;
     setTimestamps(next);
     onToast(`已打点 ${label}，记得点击保存`);
+  };
+
+  const useCurrentTime = (setTime: (value: string) => void) => {
+    const video = videoRef.current;
+    if (!video || video.readyState < 1) {
+      onToast('请先打开播放器，等待视频加载');
+      return;
+    }
+    setTime(formatPlaybackTime(video.currentTime));
+  };
+
+  const handleCopyBreakdownPrompt = () => {
+    if (!record) return;
+    const cardType = record.card.frontmatter.type;
+    let range: string | null = null;
+    if (cardType === 'video' && breakdownScope === 'range') {
+      const start = parseRangeSeconds(rangeStart);
+      const end = parseRangeSeconds(rangeEnd);
+      if (start === null || end === null || end <= start) {
+        onToast('请填写有效时间（如 00:03.125），结束需晚于开始');
+        return;
+      }
+      const duration = record.paths.original && videoRef.current?.duration;
+      if (typeof duration === 'number' && Number.isFinite(duration) && end > duration) {
+        onToast('结束时间超过了当前视频时长');
+        return;
+      }
+      range = `${rangeStart.trim()}-${rangeEnd.trim()}`;
+    }
+    void copyWithFeedback(
+      'agent-breakdown',
+      buildBreakdownAgentPrompt(
+        record.card.frontmatter.id,
+        title,
+        cardType,
+        range
+      ),
+      range
+        ? `已复制「拆解 ${range}」指令，发给 Agent 即可按需拆解`
+        : '已复制「拆解整条」指令，发给 Agent 即可按需拆解'
+    );
   };
 
   const timestampChips = React.useMemo(() => parseTimestampChips(timestamps), [timestamps]);
@@ -570,7 +618,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
       setStatus('inbox');
       setBaseline((prev) => (prev ? { ...prev, status: 'inbox' } : prev));
       onChanged();
-      onToast('已退回收件箱 (Inbox)，下次整理收件箱时会自动重新整理此卡');
+      onToast('已退回收件箱 (Inbox)，下次整理收件箱时会重新轻整理此卡');
     } finally {
       setSaving(false);
     }
@@ -667,10 +715,11 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
             <select
               value={status}
               onChange={(e) => setStatus(e.target.value as CardStatus)}
+              title="已整理 = 可查找，不要求有配方"
               className="h-8 px-2.5 rounded-lg bg-white dark:bg-[#171722] border border-zinc-200 dark:border-white/[0.08] text-xs text-zinc-700 dark:text-zinc-200 outline-none"
             >
               <option value="inbox">Inbox 待整理</option>
-              <option value="ready">Ready 已整理配方</option>
+              <option value="ready">Ready 已整理</option>
               <option value="archived">Archived 已归档</option>
             </select>
 
@@ -1145,7 +1194,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                           : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
                       }`}
                     >
-                      AI 风格配方 / DESIGN.md
+                      AI 风格配方 / DESIGN.md（可选）
                     </button>
                     <button
                       onClick={() => setRecipeTab('source_prompt')}
@@ -1185,7 +1234,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                     rows={10}
                     value={vibeRecipe}
                     onChange={(e) => setVibeRecipe(e.target.value)}
-                    placeholder="尚未生成 AI 风格配方。可以让你的 Coding Agent 运行 `vbrew inbox --json` 自动分析并写回..."
+                    placeholder="可选：轻整理不会写这里。需要深入学习时，用下方「按需专业拆解」；旧配方会原样保留。"
                     className="w-full p-3 bg-transparent text-xs font-mono leading-relaxed text-zinc-800 dark:text-zinc-200 outline-none resize-y"
                   />
                 ) : (
@@ -1237,11 +1286,88 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                 </div>
               )}
 
+              {/* On-demand professional breakdown: whole card or a chosen range */}
+              <div className="rounded-xl border border-zinc-200 dark:border-white/[0.08] bg-zinc-50 dark:bg-[#0D0D14] p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                    按需专业拆解（想学时再发起，不影响收藏与引用）
+                  </div>
+                  {fm.type === 'video' && (
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        onClick={() => setBreakdownScope('whole')}
+                        className={visualTabClass(breakdownScope === 'whole')}
+                      >
+                        整条
+                      </button>
+                      <button
+                        onClick={() => setBreakdownScope('range')}
+                        className={visualTabClass(breakdownScope === 'range')}
+                      >
+                        区间
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {fm.type === 'video' && breakdownScope === 'range' && (
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      value={rangeStart}
+                      onChange={(e) => setRangeStart(e.target.value)}
+                      placeholder="起 00:05"
+                      className="w-20 h-7 px-2 rounded-md bg-white dark:bg-[#161621] border border-zinc-200 dark:border-white/[0.08] text-xs font-mono text-zinc-800 dark:text-zinc-200 outline-none"
+                    />
+                    <button
+                      onClick={() => useCurrentTime(setRangeStart)}
+                      title="取当前播放位置作为起点"
+                      className="h-7 px-2 rounded-md text-[11px] bg-white dark:bg-white/[0.05] hover:bg-zinc-100 dark:hover:bg-white/[0.1] border border-zinc-200 dark:border-white/[0.07] text-zinc-600 dark:text-zinc-300 cursor-pointer"
+                    >
+                      当前
+                    </button>
+                    <span className="text-xs text-zinc-400">–</span>
+                    <input
+                      value={rangeEnd}
+                      onChange={(e) => setRangeEnd(e.target.value)}
+                      placeholder="止 00:12"
+                      className="w-20 h-7 px-2 rounded-md bg-white dark:bg-[#161621] border border-zinc-200 dark:border-white/[0.08] text-xs font-mono text-zinc-800 dark:text-zinc-200 outline-none"
+                    />
+                    <button
+                      onClick={() => useCurrentTime(setRangeEnd)}
+                      title="取当前播放位置作为终点"
+                      className="h-7 px-2 rounded-md text-[11px] bg-white dark:bg-white/[0.05] hover:bg-zinc-100 dark:hover:bg-white/[0.1] border border-zinc-200 dark:border-white/[0.07] text-zinc-600 dark:text-zinc-300 cursor-pointer"
+                    >
+                      当前
+                    </button>
+                  </div>
+                )}
+
+                <button
+                  onClick={handleCopyBreakdownPrompt}
+                  className="w-full h-8 px-3 rounded-lg bg-white dark:bg-white/[0.05] hover:bg-violet-50 dark:hover:bg-violet-500/20 text-zinc-700 dark:text-zinc-200 hover:text-violet-700 dark:hover:text-violet-200 border border-zinc-200 dark:border-white/[0.08] text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  {copiedId === 'agent-breakdown' ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-500" />
+                      <span>已复制拆解指令</span>
+                    </>
+                  ) : (
+                    <>
+                      <BookOpen className="w-3.5 h-3.5 text-violet-500 dark:text-violet-400" />
+                      <span>复制拆解指令</span>
+                    </>
+                  )}
+                </button>
+              </div>
+
               {/* Card technical meta */}
               <div className="pt-2 border-t border-zinc-200/80 dark:border-white/[0.05] text-[10px] font-mono text-zinc-400 dark:text-zinc-500 flex items-center justify-between">
                 <span>ID: {fm.id}</span>
                 <span>
                   rev {fm.revision} · hash {record.recipe_hash}
+                  {typeof fm.organize_elapsed_ms === 'number'
+                    ? ` · 上次整理 ${(fm.organize_elapsed_ms / 1000).toFixed(1)}s`
+                    : ''}
                 </span>
               </div>
             </div>
@@ -1275,22 +1401,22 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                 onClick={() =>
                   copyWithFeedback(
                     'agent-reorg',
-                    buildReorganizeCardPrompt(fm.id, title, fm.type),
-                    '已复制「重新深度整理此卡」指令，发给多模态 Agent 即可覆盖升级配方'
+                    buildReorganizeCardPrompt(fm.id, title),
+                    '已复制「轻整理此卡」指令，发给 Agent 即可补齐可搜索信息（不写配方）'
                   )
                 }
-                title="复制针对此卡的深度重新整理指令（含原片动效拆解要求）"
+                title="复制针对此卡的轻整理指令（只补标题、记忆词、标签、位置和候选概念）"
                 className="h-9 px-3 rounded-lg bg-white dark:bg-white/[0.05] hover:bg-violet-50 dark:hover:bg-violet-500/20 text-zinc-700 dark:text-zinc-200 hover:text-violet-700 dark:hover:text-violet-200 border border-zinc-200 dark:border-white/[0.08] text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors"
               >
                 {copiedId === 'agent-reorg' ? (
                   <>
                     <Check className="w-3.5 h-3.5 text-emerald-500" />
-                    <span>已复制重整理</span>
+                    <span>已复制轻整理</span>
                   </>
                 ) : (
                   <>
                     <RefreshCw className="w-3.5 h-3.5 text-violet-500" />
-                    <span>重整理此卡</span>
+                    <span>轻整理此卡</span>
                   </>
                 )}
               </button>

@@ -67,6 +67,8 @@ export interface MediaStepRecord {
   error?: string | null;
   updated_at: string;
   attempts: number;
+  /** Wall-clock time of the latest attempt in milliseconds (null while running or never run). */
+  duration_ms?: number | null;
 }
 
 export interface MediaJob {
@@ -113,6 +115,8 @@ export interface CardFrontmatter {
   concept_reviews: ConceptReview[];
   user_note: string;
   plain_memory: string;
+  /** Agent wall-clock time spent on the latest light organize pass for this card, in milliseconds. */
+  organize_elapsed_ms: number | null;
   has_source_prompt: boolean;
   has_vibe_recipe: boolean;
   extra_frontmatter?: Record<string, unknown>;
@@ -273,11 +277,17 @@ export interface EnrichCardPatch {
   dominant_colors?: string[];
   color_families?: ColorFamily[];
   duration_sec?: number | null;
+  organize_elapsed_ms?: number | null;
 }
 
 export interface EnrichOptions {
   expectedRecipeHash?: string;
   expectedRevision?: number;
+  /**
+   * Append the submitted `timestamps` lines to the existing notes instead of replacing them.
+   * Existing lines are never rewritten or removed, and duplicate lines are skipped.
+   */
+  appendTimestamps?: boolean;
 }
 
 export interface UpdateCardPatch {

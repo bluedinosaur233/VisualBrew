@@ -316,9 +316,12 @@ export async function runMediaPipeline(params: {
         status: 'running',
         error: null,
         attempts: (stepRecord.attempts ?? 0) + 1,
+        duration_ms: null,
         updated_at: formatIsoLocalNow(),
       };
       job = await persistJob(job);
+
+      const stepStartedAt = Date.now();
 
       try {
         const outcome = await handler({
@@ -337,6 +340,7 @@ export async function runMediaPipeline(params: {
           status: nextStatus,
           output: outcome.outputRelativePath,
           error: null,
+          duration_ms: Date.now() - stepStartedAt,
           updated_at: formatIsoLocalNow(),
         };
         job = await persistJob(job);
@@ -351,6 +355,7 @@ export async function runMediaPipeline(params: {
           ...job.steps[stepName],
           status: 'failed',
           error: message,
+          duration_ms: Date.now() - stepStartedAt,
           updated_at: formatIsoLocalNow(),
         };
         job = await persistJob(job);

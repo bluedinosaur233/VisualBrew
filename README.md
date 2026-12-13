@@ -4,17 +4,18 @@
 
 VisualBrew 是一个面向 Vibe Coding 与 AI 视觉创作时代的**开源、本地优先、零 API Key** 视觉参考与风格提示词库：
 
-- **桌面端与 CLI 共用进程内核心库（`@visualbrew/core`）**：即使退出桌面软件，你的 Coding Agent 仍可直接通过 `vbrew` CLI 搜库、读卡、抽帧、写回风格配方；
+- **桌面端与 CLI 共用进程内核心库（`@visualbrew/core`）**：即使退出桌面软件，你的 Coding Agent 仍可直接通过 `vbrew` CLI 搜库、读卡、抽帧、轻整理写回（风格配方可选）；
 - **纯文本 `card.md` 为唯一事实来源**：支持字段级并发安全更新与冲突检测（绝不静默覆盖用户备注或 Agent 配方），SQLite（基于 Node 内置 `node:sqlite`，零 C++ 编译依赖）仅作检索加速器，删除后随时 `vbrew reindex` 无损重建；
-- **零 API Key，多 Agent 原生协作**：复用你已有的 Coding Agent（Antigravity / Codex / Claude Code / MiniMax / `.agents`）多模态能力，通过统一 CLI + 标准 [SKILL.md](skills/visualbrew/SKILL.md) 完成网页 `DESIGN.md`、视频 **Motion Grammar（动效语法）**、图像生成提示词的自动拆解与模糊记忆召回。
+- **零 API Key，多 Agent 原生协作**：复用你已有的 Coding Agent（Antigravity / Codex / Claude Code / MiniMax / `.agents`）多模态能力，通过统一 CLI + 标准 [SKILL.md](skills/visualbrew/SKILL.md) 完成轻整理、按需专业拆解与模糊记忆召回。
 
 ---
 
 ## 核心能力（v0.1）
 
 - **全类型参考收录**：支持网页 URL（Electron 离屏全页截图、CSS 色值与字体候选、局部渲染字体采样）、B 站 / YouTube / X 视频（支持全片与 `--clip-range` 精彩片段模式、自动生成 `preview.webm` 与时间码分镜故事板）、本地图片/剪贴板粘贴、以及生图提示词分类（`diffusion` / `code_art` / `design_ui` / `photo_real`）。
-- **动效语法与高精度抽帧**：内置 `vbrew frames <id> --range 00:12-00:15 --fps 4` 为不支持原生看视频的模型生成关键转场高频连拍图；支持在桌面端一键复制「给 Agent 参考」或「深度重整理此卡」指令。
+- **动效语法与高精度抽帧**：内置 `vbrew frames <id> --range 00:12-00:15 --fps 4` 为不支持原生看视频的模型生成关键转场高频连拍图；支持在桌面端一键复制「轻整理此卡」「按需专业拆解」「给 Agent 参考」指令。
 - **凭印象相关度召回**：支持中英文大白话记忆词、主色系（色块自动聚类）、标签与来源类型混合筛选，搜索时自动按权重相关度排序。
+- **默认轻整理，按需才拆解**：整理一张卡只补标题、白话记忆词、少量标签、可核实的位置和少量候选概念，不写配方，也不设固定字数、镜头数或零死帧规则；`ready` 只表示「已整理 = 可查找」，不要求有配方。想深入学习时再按需发起专业拆解（整条或自选区间），复用时优先交付原件/片段、个人备注与已测数据。
 - **独立浅色/深色桌面画廊**：支持全局快捷键快速收录、拖放收录、视频 HTTP Range 拖拽进度、B 站/X 内置登录与 YouTube `cookies.txt` 合并、多 Agent Skill SHA-256 版本同步与卸载。
 
 ---
@@ -28,7 +29,7 @@ VisualBrew/
 │   └── cli/                # @visualbrew/cli  — visualbrew / vbrew 薄壳 CLI（全命令支持 --json）
 ├── skills/
 │   └── visualbrew/
-│       └── SKILL.md        # 通用多 Agent 技能说明书（含 DESIGN.md 与 Motion Grammar 规范）
+│       └── SKILL.md        # 通用多 Agent 技能说明书（默认轻整理、按需专业拆解、复用优先给原件）
 ├── apps/
 │   └── desktop/            # @visualbrew/desktop — Electron + React + Tailwind 浅/深色桌面画廊与网页抓样注入
 ├── docs/
@@ -101,7 +102,7 @@ npm run build:exe
 vbrew add "https://linear.app" --note "暗黑克制网格与紫光" --json
 vbrew add "https://www.bilibili.com/video/BV1xxxxxx" --clip-range "00:12-00:25" --json
 
-# 查看收件箱待整理卡片（含视觉文件路径与 recipe_hash）
+# 查看收件箱待轻整理卡片（含原件路径与 recipe_hash）
 vbrew inbox --json
 
 # 读取单张卡片完整内容与路径
@@ -116,8 +117,11 @@ vbrew frames <id> --at 00:04.125 --json
 vbrew frames <id> --range 00:03-00:06 --fps 4 --json
 vbrew clip <id> --range 00:03-00:06 --json
 
-# Agent 补丁式写回风格配方（并发安全，绝不覆盖 user_note，同段落冲突报 CONFLICT）
-vbrew enrich <id> --title "..." --tags "暗黑科技,Linear风" --plain-memory "..." --recipe-file recipe.md --expected-recipe-hash <hash> --json
+# Agent 轻整理写回（并发安全，绝不覆盖 user_note / 原作者提示词 / 已有配方，同段落冲突报 CONFLICT）
+vbrew enrich <id> --title "..." --tags "暗黑科技,Linear风" --plain-memory "..." --concepts "镜头后拉,变焦拉远" --timestamps-file positions.md --append-timestamps --elapsed-ms 18500 --expected-recipe-hash <hash> --json
+
+# 风格配方是可选的：只有用户明确要「可迁移配方」时才带 --recipe-file
+vbrew enrich <id> --recipe-file recipe.md --expected-recipe-hash <hash> --json
 
 # 模糊大白话 + 色系 + 标签混合检索（有关键词时默认按相关度排序）
 vbrew search --q "黑底 紫光 Linear" --color purple --json

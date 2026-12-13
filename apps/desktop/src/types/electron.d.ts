@@ -71,6 +71,7 @@ export interface MediaStepRecord {
   error?: string | null;
   updated_at: string;
   attempts: number;
+  duration_ms?: number | null;
 }
 
 export interface MediaJob {
@@ -130,6 +131,7 @@ export interface CardDetailRecord {
       concept_reviews: Array<{ id: string | null; label: string; decision: 'kept' | 'rejected' }>;
       user_note: string;
       plain_memory: string;
+      organize_elapsed_ms: number | null;
       has_source_prompt: boolean;
       has_vibe_recipe: boolean;
     };

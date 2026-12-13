@@ -664,6 +664,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
             </div>
 
+            <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-relaxed">
+              Skill 让 Agent 默认只做轻整理（标题、记忆词、标签、位置、候选概念），想学时再按需拆解，引用时优先给原件。更新后同步已安装的副本即可。
+            </p>
+
             <div className="grid grid-cols-2 gap-2.5">
               {(
                 [
