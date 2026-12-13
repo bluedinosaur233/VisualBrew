@@ -123,7 +123,7 @@ export function buildReferenceAgentPrompt(
   cardType?: 'video' | 'web' | 'image' | 'prompt'
 ): string {
   if (cardType === 'video') {
-    return `请参考我 VisualBrew 库里的这张视频参考卡（ID: \`${cardId}\`，标题：「${title}」）。先执行 \`vbrew get ${cardId} --json\` 读取风格与动效语法配方、精确色值与视觉路径（如果你原生支持看视频也可顺便看 \`paths.original\`/\`paths.preview\` 感受节奏；只支持看图时可对想借鉴的 1–2 处转场用 \`vbrew frames ${cardId} --range ... --fps 4\`）。重要原则：1) **以当前目标主题自身的叙事逻辑与核心内容为主**，只迁移参考片的视觉配色、光影材质、缓动物理与转场手法，**严禁把仅属于原片业务的特定桥段或无关组件生搬硬套**；2) 保持零死帧、真实微交互与声画卡点；3) 首版渲染后复核动效节奏并精修一轮。`;
+    return `请参考我 VisualBrew 库里的这张视频参考卡（ID: \`${cardId}\`，标题：「${title}」）。先执行 \`vbrew get ${cardId} --json\` 读取风格与动效语法配方、精确色值与视觉路径。片段卡已经裁好，无需再加偏移。用 \`vbrew clip ${cardId} --range ... --json\` 回看局部音画，用 \`vbrew frames ${cardId} --range ... --fps 4 --json\` 看连拍，用 \`vbrew frames ${cardId} --at ... --json\` 查看原尺寸细节。重要原则：1) **以当前目标主题自身的叙事逻辑与核心内容为主**，只迁移参考片的视觉配色、光影材质、缓动物理与转场手法，**严禁把仅属于原片业务的特定桥段或无关组件生搬硬套**；2) 保持零死帧、真实微交互与声画卡点；3) 首版渲染后复核动效节奏并精修一轮。`;
   }
   return `请参考我 VisualBrew 库里的这张视觉卡片（ID: \`${cardId}\`，标题：「${title}」）。先执行 \`vbrew get ${cardId} --json\` 读取完整风格配方、色值、用户备注并查看原图/Tokens，以当前需求自身的逻辑为主，精准还原它的视觉气质与细节。`;
 }

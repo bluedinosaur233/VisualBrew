@@ -5,9 +5,12 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import sharp from 'sharp';
 import {
+  formatMediaTime,
   formatSecondsAsTimestamp,
   parseClipRange,
+  parseTimeToSeconds,
 } from '../url-classifier.js';
+import { VisualBrewError } from '../types.js';
 import {
   atomicWriteFileSync,
   fileExistsNonEmpty,
@@ -19,6 +22,16 @@ sharp.cache(false);
 import { resolveToolBinary } from './tools.js';
 
 const execFileAsync = promisify(execFile);
+
+export function assertDistinctVideoOutput(source: string, output: string): void {
+  if (!fs.existsSync(output) || !fs.existsSync(source)) return;
+  // Catch hard links, symlinks and case-insensitive aliases as well as equal paths.
+  const src = fs.statSync(source, { bigint: true });
+  const dest = fs.statSync(output, { bigint: true });
+  if (dest.dev === src.dev && dest.ino === src.ino) {
+    throw new VisualBrewError('INVALID_ARGUMENT', 'Cannot overwrite the original video.');
+  }
+}
 
 export async function requireFfmpeg(): Promise<string> {
   const status = await resolveToolBinary('ffmpeg');
@@ -40,33 +53,55 @@ export async function requireFfprobe(): Promise<string> {
   return status.path;
 }
 
-export async function probeVideoDuration(videoPath: string): Promise<number | null> {
-  const ffprobeStatus = await resolveToolBinary('ffprobe');
-  if (!ffprobeStatus.available || !ffprobeStatus.path) {
-    return null;
+async function probeVideo(videoPath: string) {
+  const ffprobe = await requireFfprobe();
+  const { stdout } = await execFileAsync(ffprobe, [
+    '-v', 'error', '-show_entries',
+    'stream=codec_type,width,height,start_time,duration:stream_disposition=attached_pic:format=duration',
+    '-of', 'json', videoPath,
+  ], { timeout: 15_000 });
+  const { streams, format } = JSON.parse(stdout) as {
+    streams: Array<{
+      codec_type: string;
+      width: number;
+      height: number;
+      duration?: string;
+      start_time?: string;
+      disposition?: { attached_pic?: number };
+    }>;
+    format: { duration?: string };
+  };
+  const video = streams.find((s) => s.codec_type === 'video' && !s.disposition?.attached_pic);
+  // The audio track can run longer than the video. Never round up for bounds checks.
+  const durationSec = Number(video?.duration) || Number(format.duration);
+  if (!video || !Number.isFinite(durationSec) || durationSec <= 0) {
+    throw new VisualBrewError('INVALID_VIDEO', 'No video stream with a known duration.');
   }
+  return {
+    durationSec,
+    startSec: Number(video.start_time) || 0,
+    width: video.width,
+    height: video.height,
+    hasAudio: streams.some((s) => s.codec_type === 'audio'),
+  };
+}
+
+export async function probeVideoDuration(videoPath: string): Promise<number | null> {
   try {
-    const { stdout } = await execFileAsync(
-      ffprobeStatus.path,
-      [
-        '-v',
-        'error',
-        '-show_entries',
-        'format=duration',
-        '-of',
-        'default=noprint_wrappers=1:nokey=1',
-        videoPath,
-      ],
-      { timeout: 15_000 }
-    );
-    const val = Number.parseFloat(stdout.trim());
-    if (Number.isFinite(val) && val > 0) {
-      return Math.round(val * 10) / 10;
-    }
-    return null;
+    return (await probeVideo(videoPath)).durationSec;
   } catch {
     return null;
   }
+}
+
+async function checkedRange(videoPath: string, range: string) {
+  const parsed = parseClipRange(range);
+  const { durationSec } = await probeVideo(videoPath);
+  if (parsed.endSec > durationSec) {
+    throw new VisualBrewError('TIME_OUT_OF_RANGE',
+      `Range must be within 00:00-${formatMediaTime(durationSec)} on this card.`, { durationSec });
+  }
+  return parsed;
 }
 
 export async function generateVideoPreview(params: {
@@ -153,121 +188,136 @@ export async function generateVideoPreview(params: {
   }
 }
 
-export async function extractSingleFrame(params: {
+interface FrameOptions {
   videoPath: string;
   timestampSec: number;
   outputImagePath: string;
   width?: number;
-}): Promise<string> {
-  const ffmpeg = await requireFfmpeg();
-  const scaleFilter = params.width
-    ? `scale=w=${params.width}:h=-2:force_original_aspect_ratio=decrease`
-    : 'scale=iw:ih';
+}
 
-  await execFileAsync(
+export async function extractSingleFrame(params: FrameOptions): Promise<string> {
+  assertDistinctVideoOutput(params.videoPath, params.outputImagePath);
+  await writeFrame(await requireFfmpeg(), params);
+  return params.outputImagePath;
+}
+
+async function writeFrame(ffmpeg: string, params: FrameOptions) {
+  const scaleFilter = params.width
+    ? `,scale=w=${params.width}:h=-2:force_original_aspect_ratio=decrease`
+    : '';
+
+  const { stderr } = await execFileAsync(
     ffmpeg,
     [
       '-y',
       '-hide_banner',
-      '-loglevel',
-      'error',
+      '-nostats',
       '-ss',
-      String(Math.max(0, params.timestampSec)),
+      Math.max(0, params.timestampSec).toFixed(6),
       '-i',
       params.videoPath,
+      '-map',
+      '0:V:0',
       '-frames:v',
       '1',
       '-vf',
-      scaleFilter,
+      'settb=AVTB,showinfo=checksum=0' + scaleFilter,
+      '-fps_mode', 'passthrough',
       params.outputImagePath,
     ],
     { timeout: 30_000 }
   );
 
-  return params.outputImagePath;
+  const pts = /\bpts:\s*(-?\d+)/.exec(stderr);
+  if (!pts || !fileExistsNonEmpty(params.outputImagePath)) return null;
+  // Accurate seeks can advance to the next frame. Label the image we actually wrote.
+  return (Math.round(Math.max(0, params.timestampSec) * 1e6) + Number(pts[1])) / 1e6;
 }
 
-async function detectSceneChangeTimestamps(
-  ffmpeg: string,
-  videoPath: string,
-  threshold = 0.28,
-  maxEvents = 24
-): Promise<number[]> {
-  try {
-    const { stderr } = await execFileAsync(
-      ffmpeg,
-      [
-        '-hide_banner',
-        '-i',
-        videoPath,
-        '-vf',
-        `select='gt(scene,${threshold})',showinfo`,
-        '-f',
-        'null',
-        '-',
-      ],
-      { timeout: 90_000, maxBuffer: 8 * 1024 * 1024 }
-    );
-    const times: number[] = [];
-    const regex = /pts_time:([0-9]+(?:\.[0-9]+)?)/g;
-    let match: RegExpExecArray | null;
-    while ((match = regex.exec(stderr)) !== null) {
-      const sec = Number.parseFloat(match[1]);
-      if (Number.isFinite(sec)) {
-        times.push(sec);
-        if (times.length >= maxEvents) break;
-      }
-    }
-    return times;
-  } catch {
-    return [];
+const sampleWidth = 128;
+const sampleHeight = 72;
+
+interface StoryboardSample {
+  time: number;
+  black: boolean;
+  sharpness: number;
+  cut: boolean;
+}
+
+// Analyze small luma planes. A cut is a large change from the previous sample.
+// Laplacian energy favors crisp edges over smeared transition frames.
+function analyzeSample(time: number, pixels: Buffer, previous?: Buffer): StoryboardSample {
+  let lit = 0;
+  let diff = 0;
+  let energy = 0;
+  const w = sampleWidth;
+  for (let i = w; i < pixels.length - w; i++) {
+    if (i % w === 0 || i % w === w - 1) continue;
+    if (pixels[i] > 24) lit++;
+    if (previous) diff += Math.abs(pixels[i] - previous[i]);
+    const lap = 4 * pixels[i] - pixels[i - 1] - pixels[i + 1] - pixels[i - w] - pixels[i + w];
+    energy += lap * lap;
   }
+  return {
+    time,
+    black: lit < pixels.length * 0.01,
+    sharpness: Math.log1p(energy / pixels.length),
+    cut: diff > pixels.length * 30,
+  };
 }
 
-function selectStoryboardTimestamps(
-  durationSec: number,
-  sceneTimestamps: number[],
+async function sampleStoryboard(ffmpeg: string, videoPath: string, duration: number) {
+  // Bound the raw buffer to ~1800 samples. For longer sources avoid decoding
+  // every interframe. Sparse keyframes are supplemented by the bin midpoints.
+  const interval = Math.max(Math.min(0.16, duration / 48), duration / 1800);
+  const { stdout, stderr } = await execFileAsync(ffmpeg, [
+    '-hide_banner', '-nostats',
+    ...(duration > 300 ? ['-skip_frame', 'nokey'] : []),
+    '-i', videoPath, '-map', '0:V:0',
+    '-vf', `select='isnan(prev_selected_t)+gte(t-prev_selected_t,${interval})',` +
+      `scale=${sampleWidth}:${sampleHeight}:flags=fast_bilinear,format=gray,settb=AVTB,showinfo`,
+    '-fps_mode', 'passthrough', '-f', 'rawvideo', 'pipe:1',
+  ], { encoding: 'buffer', timeout: 90_000, maxBuffer: 20 * 1024 * 1024 });
+
+  // Read integer microseconds. showinfo's pts_time rounds on longer videos.
+  const times = [...stderr.toString().matchAll(/\bpts:\s*(-?\d+)/g)];
+  const size = sampleWidth * sampleHeight;
+  if (times.length * size !== stdout.length) return [];
+  let previous: Buffer | undefined;
+  return times.map((match, i) => {
+    const pixels = stdout.subarray(i * size, (i + 1) * size);
+    const sample = analyzeSample(Number(match[1]) / 1e6, pixels, previous);
+    previous = pixels;
+    return sample;
+  });
+}
+
+export function selectStoryboardTimestamps(
+  duration: number,
+  samples: StoryboardSample[],
   targetCount: number
 ): number[] {
-  const safeDuration = Math.max(0.5, durationSec);
-  const minGap = Math.max(0.4, safeDuration / (targetCount * 1.8));
-  const picked: number[] = [];
-
-  const tryAdd = (t: number) => {
-    const clamped = Math.max(0, Math.min(safeDuration - 0.05, t));
-    if (picked.every((existing) => Math.abs(existing - clamped) >= minGap)) {
-      picked.push(clamped);
+  const count = Math.min(targetCount, Math.max(1, Math.ceil(duration * 2)));
+  const span = duration / count;
+  return Array.from({ length: count }, (_, i) => {
+    const start = span * i;
+    const center = start + span / 2;
+    let best = center;
+    let bestScore = -Infinity;
+    for (const [j, sample] of samples.entries()) {
+      if (sample.time < start || sample.time >= start + span) continue;
+      // Prefer the settled frame following a cut, never let early cuts
+      // consume another time bin's slot. Keep blank frames as a last resort.
+      const distance = Math.abs(sample.time - center) / span;
+      const score = sample.sharpness - 6 * distance - (sample.black ? 40 : 0)
+        - (sample.cut ? 12 : 0) + (samples[j - 1]?.cut ? 1 : 0);
+      if (score > bestScore) {
+        bestScore = score;
+        best = sample.time;
+      }
     }
-  };
-
-  // Anchor opening frame
-  tryAdd(Math.min(0.4, safeDuration * 0.05));
-
-  // Prioritize detected scene transitions
-  for (const st of sceneTimestamps) {
-    if (picked.length >= targetCount) break;
-    tryAdd(st);
-  }
-
-  // Fill remaining slots evenly across timeline
-  if (picked.length < targetCount) {
-    for (let i = 0; i < targetCount; i++) {
-      if (picked.length >= targetCount) break;
-      const frac = targetCount === 1 ? 0.5 : (i + 0.5) / targetCount;
-      tryAdd(safeDuration * frac);
-    }
-  }
-
-  // If minGap was too tight for very short videos, relax and space uniformly
-  if (picked.length < Math.min(4, targetCount)) {
-    picked.length = 0;
-    const count = Math.max(1, Math.min(targetCount, Math.ceil(safeDuration * 2)));
-    for (let i = 0; i < count; i++) {
-      picked.push((safeDuration * (i + 0.5)) / count);
-    }
-  }
-
-  return picked.sort((a, b) => a - b).slice(0, targetCount);
+    return best;
+  });
 }
 
 function makeTimestampBadgeSvg(label: string): Buffer {
@@ -296,6 +346,7 @@ export async function generateVideoStoryboard(params: {
   outputStoryboardPath: string;
   durationSec?: number | null;
 }): Promise<string> {
+  assertDistinctVideoOutput(params.videoPath, params.outputStoryboardPath);
   const ffmpeg = await requireFfmpeg();
   const duration =
     params.durationSec ?? (await probeVideoDuration(params.videoPath)) ?? 10;
@@ -303,13 +354,8 @@ export async function generateVideoStoryboard(params: {
   const targetFrames = duration < 4 ? 4 : duration < 10 ? 6 : duration < 30 ? 9 : 12;
   const cols = targetFrames <= 4 ? 2 : 3;
 
-  // Detect scene cuts for videos <= 5 minutes to stay fast
-  const sceneTimes =
-    duration <= 300
-      ? await detectSceneChangeTimestamps(ffmpeg, params.videoPath)
-      : [];
-
-  const timestamps = selectStoryboardTimestamps(duration, sceneTimes, targetFrames);
+  const samples = await sampleStoryboard(ffmpeg, params.videoPath, duration).catch(() => []);
+  const timestamps = selectStoryboardTimestamps(duration, samples, targetFrames);
 
   const tmpFramesDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vbrew-sb-'));
 
@@ -324,16 +370,16 @@ export async function generateVideoStoryboard(params: {
     for (let i = 0; i < timestamps.length; i++) {
       const ts = timestamps[i];
       const framePath = path.join(tmpFramesDir, `frame_${i}.jpg`);
-      await extractSingleFrame({
+      const actual = await writeFrame(ffmpeg, {
         videoPath: params.videoPath,
         timestampSec: ts,
         outputImagePath: framePath,
         width: tileW,
       });
 
-      if (!fileExistsNonEmpty(framePath)) continue;
+      if (actual === null) continue;
 
-      const label = formatSecondsAsTimestamp(ts);
+      const label = formatMediaTime(Math.ceil(actual * 1000) / 1000);
       const badge = makeTimestampBadgeSvg(label);
 
       const frameBuf = fs.readFileSync(framePath);
@@ -361,7 +407,7 @@ export async function generateVideoStoryboard(params: {
       {
         input: makeHeaderSvg(
           canvasW,
-          `VisualBrew Storyboard · Duration ${formatSecondsAsTimestamp(duration)} · ${tileBuffers.length} Key Frames${sceneTimes.length > 0 ? ' (Scene-Aware)' : ''}`
+          `VisualBrew Storyboard · Duration ${formatSecondsAsTimestamp(duration)} · ${tileBuffers.length} Key Frames${samples.some((s) => s.cut) ? ' (Scene-Aware)' : ''}`
         ),
         top: 0,
         left: 0,
@@ -397,11 +443,48 @@ export async function generateVideoStoryboard(params: {
   }
 }
 
-function formatSecondsWithTenths(totalSeconds: number): string {
-  const safe = Math.max(0, totalSeconds);
-  const whole = Math.floor(safe);
-  const tenths = Math.floor((safe - whole) * 10);
-  return `${formatSecondsAsTimestamp(whole)}.${tenths}`;
+// A normal input seek returns the next frame, which can be missing near EOF.
+// Decode from the preceding keyframe to find the frame displayed at the request,
+// including on variable-frame-rate sources. PTS here is relative to -ss.
+async function displayedFrameTime(ffmpeg: string, videoPath: string, at: number) {
+  const { stderr } = await execFileAsync(ffmpeg, [
+    '-hide_banner', '-nostats', '-ss', at.toFixed(6), '-noaccurate_seek',
+    '-i', videoPath, '-map', '0:V:0', '-vf', 'trim=end_pts=1,settb=AVTB,showinfo=checksum=0',
+    '-fps_mode', 'passthrough', '-f', 'null', '-',
+  ], { timeout: 30_000, maxBuffer: 8 * 1024 * 1024 });
+  const last = [...stderr.matchAll(/\bpts:\s*(-?\d+)/g)].at(-1);
+  if (!last) throw new VisualBrewError('FRAME_MISSING', 'No frame available at this time.');
+  return Math.max(0, Math.round(at * 1e6) + Number(last[1])) / 1e6;
+}
+
+export async function exportVideoFrame(params: {
+  videoPath: string;
+  outputPath: string;
+  at: string;
+}) {
+  const { videoPath, outputPath } = params;
+  assertDistinctVideoOutput(videoPath, outputPath);
+  const requestedSec = parseTimeToSeconds(params.at);
+  if (requestedSec === null) {
+    throw new VisualBrewError('INVALID_ARGUMENT', 'Expected --at in seconds or [HH:]MM:SS.sss.');
+  }
+  const { durationSec } = await probeVideo(videoPath);
+  if (requestedSec >= durationSec) {
+    throw new VisualBrewError('TIME_OUT_OF_RANGE',
+      `Frame time must be before ${formatMediaTime(durationSec)} on this card.`, { durationSec });
+  }
+  const ffmpeg = await requireFfmpeg();
+  const timestampSec = await displayedFrameTime(ffmpeg, videoPath, requestedSec);
+  const tmp = makeTempSiblingPath(outputPath);
+  try {
+    const actual = await writeFrame(ffmpeg, { videoPath, timestampSec, outputImagePath: tmp });
+    if (actual === null) throw new VisualBrewError('FRAME_MISSING', 'Cannot extract frame.');
+    const { width, height } = await sharp(tmp).metadata();
+    renameWithRetrySync(tmp, outputPath);
+    return { outputPath, requestedSec, timestampSec: actual, width, height };
+  } finally {
+    fs.rmSync(tmp, { force: true });
+  }
 }
 
 export interface MotionStripResult {
@@ -419,18 +502,14 @@ export async function generateMotionStrip(params: {
   fps?: number;
   maxFrames?: number;
 }): Promise<MotionStripResult> {
-  await requireFfmpeg();
-  const parsed = parseClipRange(params.range);
-  const duration = await probeVideoDuration(params.videoPath);
-  const startSec = Math.max(0, parsed.startSec);
-  const endSec =
-    duration !== null
-      ? Math.min(parsed.endSec, Math.max(startSec + 0.2, duration - 0.05))
-      : parsed.endSec;
+  assertDistinctVideoOutput(params.videoPath, params.outputPath);
+  const parsed = await checkedRange(params.videoPath, params.range);
+  const ffmpeg = await requireFfmpeg();
+  const { startSec, endSec } = parsed;
 
   const fps = Math.max(1, Math.min(8, params.fps ?? 4));
   const maxFrames = Math.max(2, Math.min(24, params.maxFrames ?? 16));
-  const span = Math.max(0.2, endSec - startSec);
+  const span = endSec - startSec;
   const rawCount = Math.max(2, Math.round(span * fps) + 1);
   const frameCount = Math.min(maxFrames, rawCount);
 
@@ -455,15 +534,15 @@ export async function generateMotionStrip(params: {
     for (let i = 0; i < sampleTimes.length; i++) {
       const ts = sampleTimes[i];
       const framePath = path.join(tmpDir, `m_${i}.jpg`);
-      await extractSingleFrame({
-        videoPath: params.videoPath,
-        timestampSec: ts,
-        outputImagePath: framePath,
-        width: tileW,
-      });
-      if (!fileExistsNonEmpty(framePath)) continue;
+      const options = { videoPath: params.videoPath, outputImagePath: framePath, width: tileW };
+      let actual = await writeFrame(ffmpeg, { ...options, timestampSec: ts });
+      if (actual === null) {
+        const last = await displayedFrameTime(ffmpeg, params.videoPath, ts);
+        actual = await writeFrame(ffmpeg, { ...options, timestampSec: last });
+      }
+      if (actual === null) continue;
 
-      const label = formatSecondsWithTenths(ts);
+      const label = formatMediaTime(actual);
       const badge = makeTimestampBadgeSvg(label);
       const frameBuf = fs.readFileSync(framePath);
       const tileBuf = await sharp(frameBuf)
@@ -538,6 +617,36 @@ export async function trimLocalVideoClip(params: {
   startSec: number;
   endSec: number;
 }): Promise<string> {
+  assertDistinctVideoOutput(params.sourcePath, params.outputPath);
+  await encodeClip(params);
+  return params.outputPath;
+}
+
+export async function exportVideoClip(params: {
+  videoPath: string;
+  outputPath: string;
+  range: string;
+}) {
+  assertDistinctVideoOutput(params.videoPath, params.outputPath);
+  const { startSec, endSec, normalized } = await checkedRange(params.videoPath, params.range);
+  const { outputPath } = params;
+  const video = await encodeClip({ sourcePath: params.videoPath, outputPath, startSec, endSec });
+  // First/last video samples may not land exactly on the requested boundaries.
+  const actualStart = Number((startSec + video.startSec).toFixed(6));
+  const actualEnd = Number((actualStart + video.durationSec).toFixed(6));
+  return {
+    ...video, outputPath, requestedRange: normalized,
+    range: `${formatMediaTime(actualStart)}-${formatMediaTime(actualEnd)}`,
+    startSec: actualStart, endSec: actualEnd,
+  };
+}
+
+async function encodeClip(params: {
+  sourcePath: string;
+  outputPath: string;
+  startSec: number;
+  endSec: number;
+}) {
   const ffmpeg = await requireFfmpeg();
   const tmpOut = makeTempSiblingPath(params.outputPath);
 
@@ -550,33 +659,35 @@ export async function trimLocalVideoClip(params: {
         '-loglevel',
         'error',
         '-ss',
-        String(params.startSec),
-        '-to',
-        String(params.endSec),
+        params.startSec.toFixed(6),
         '-i',
         params.sourcePath,
+        '-t',
+        (params.endSec - params.startSec).toFixed(6),
+        '-map', '0:V:0',
+        '-map', '0:a:0?',
+        '-fps_mode', 'passthrough',
+        '-enc_time_base:v', '1:90000',
+        '-movie_timescale', '90000',
         '-c:v',
         'libx264',
         '-preset',
         'veryfast',
         '-crf',
-        '21',
+        '16',
         '-c:a',
         'aac',
+        '-b:a', '256k',
         '-movflags',
         '+faststart',
         tmpOut,
       ],
       { timeout: 180_000 }
     );
+    const video = await probeVideo(tmpOut);
     renameWithRetrySync(tmpOut, params.outputPath);
-    return params.outputPath;
-  } catch (err) {
-    try {
-      if (fs.existsSync(tmpOut)) fs.unlinkSync(tmpOut);
-    } catch {
-      // Ignore
-    }
-    throw err;
+    return video;
+  } finally {
+    fs.rmSync(tmpOut, { force: true });
   }
 }

@@ -107,8 +107,10 @@ vbrew inbox --json
 # 读取单张卡片完整内容与路径
 vbrew get <id> --json
 
-# 提取视频某段关键转场的高频连拍图（供仅支持看图的 Agent 精细拆解动效）
-vbrew frames <id> --range 00:12-00:15 --fps 4 --json
+# 按卡片本地时间导出原尺寸单帧、范围连拍或带声片段
+vbrew frames <id> --at 00:04.125 --json
+vbrew frames <id> --range 00:03-00:06 --fps 4 --json
+vbrew clip <id> --range 00:03-00:06 --json
 
 # Agent 补丁式写回风格配方（并发安全，绝不覆盖 user_note，同段落冲突报 CONFLICT）
 vbrew enrich <id> --title "..." --tags "暗黑科技,Linear风" --plain-memory "..." --recipe-file recipe.md --expected-recipe-hash <hash> --json
@@ -122,6 +124,8 @@ vbrew process [id] --json
 # 删除 SQLite 后从纯文本文件夹全量重建索引
 vbrew reindex --json
 ```
+
+片段卡从 00:00 开始计时。导入 01:00–01:20 后，上面的 00:03–00:06 对应源视频 01:03–01:06。详见[视频导出说明与样片验证](docs/video_exports.md)。
 
 ---
 

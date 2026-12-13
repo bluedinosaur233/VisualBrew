@@ -64,6 +64,8 @@ When the user mentions VisualBrew, organizing their visual inbox, recalling a sa
 - Search: \`vbrew search --q "<keywords>" [--color <family>] --json\`
 - Read card + visual file paths: \`vbrew get <id> --json\`
 - High-density transition frames: \`vbrew frames <id> --range "00:05-00:08" --fps 4 --json\`
+- Original-size frame: \`vbrew frames <id> --at "00:05.125" --json\`
+- MP4 with available audio: \`vbrew clip <id> --range "00:05-00:08" --json\`. Use card-local times for all exports.
 - Enrich (patch-only with conflict guard): \`vbrew enrich <id> --expected-recipe-hash <hash> --recipe-file <file> --json\`
 - Capture: \`vbrew add "<url|file|prompt>" [--clip-range "00:12-00:25"] --json\`
 Full workflow instructions are installed in \`skills/visualbrew/SKILL.md\`.`;

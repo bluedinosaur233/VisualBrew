@@ -15,6 +15,8 @@ VisualBrew is a local-first visual reference and style/motion recipe library. Th
 | Read full card, paths & `recipe_hash` | `vbrew get <id> --json` |
 | Fuzzy recall by plain memory, color, tag, type | `vbrew search --q "<keywords>" [--color <family>] [--type video\|web\|image\|prompt] [--visual-source diffusion\|code_art\|design_ui\|photo_real] [--tag <tag>] --json` |
 | Extract high-density motion transition frames | `vbrew frames <id> --range "00:05-00:08" [--fps 4] [--max-frames 16] --json` |
+| Inspect one source-size PNG | `vbrew frames <id> --at "00:05.125" --json` |
+| Export a source-size MP4 with audio when available | `vbrew clip <id> --range "00:05-00:08" --json` |
 | Write back AI analysis (patch-only, conflict-safe) | `vbrew enrich <id> --title "..." [--visual-source diffusion\|code_art\|design_ui\|photo_real] --tags "a,b" --mood "x,y" --plain-memory "..." --recipe-file <path> --expected-recipe-hash <hash> --json` |
 | Quick capture URL, local file, or prompt text | `vbrew add "<url\|file\|text>" [--clip-range "00:12-00:25"] [--visual-source ...] [--note "..."] --json` |
 | Resume pending or failed local media tasks | `vbrew process [id] --json` |
@@ -37,6 +39,8 @@ VisualBrew is a local-first visual reference and style/motion recipe library. Th
    - **Video cards — Fast & High-Signal Inspection (TARGET: 45–90 seconds per card, DO NOT spend 15+ minutes slicing a long video into 8 chunks!)**:
      - **Short videos (≤ 45s)**: if you support native video input, read `paths.original` in a **single pass** (do not slice into many chunks or create many scratch files). If image-only, read `paths.storyboard` plus at most 1–2 `vbrew frames` strips on the best transition.
      - **Long videos (> 45s, e.g. 2–5 min MVs)**: **NEVER slice the entire 1080p video into 6–8 chunks!** Read `paths.storyboard` to see the overall arc, plus watch `paths.preview` (lightweight 12s preview) or inspect at most 1–2 representative 10–15s highlight segments.
+     - **Can read video (and audio)**: read `paths.original` or use `vbrew clip` to review a short action between storyboard tiles. Read the returned `outputPath`, check the actual `range` and `hasAudio`.
+     - All export times are relative to the local original. For a card imported at `01:00-01:20`, use `--range 00:03-00:06` for source `01:03-01:06`. Never add the import offset to the command. Use `frames --at` to check fine detail.
    - **Web cards**: read `paths.cover` / `paths.original` AND `paths.webTokens` (`derived/web_tokens.json` for exact hex palette and font families).
    - **Image / Prompt cards**: read `paths.original` (or `paths.cover`) and `card.source_prompt`; also classify `--visual-source` (`diffusion` for AI diffusion models, `code_art` for SVG/Canvas/D3/Manim/Shader diagrams, `design_ui` for UI/posters, `photo_real` for photography/film stills).
 4. **Synthesize dual-layer memory + concise, transferable recipe**:
