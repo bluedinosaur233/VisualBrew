@@ -35,12 +35,14 @@ export interface DesktopIpcContext {
 }
 
 const AGENTS_MD_SNIPPET = `## VisualBrew Visual Reference Library
-When the user mentions VisualBrew, organizing their visual inbox, recalling a saved video/web/image/prompt reference, or matching a saved style recipe, use the \`vbrew\` CLI (always with \`--json\`):
+When the user mentions VisualBrew, lightly organizing their visual inbox, recalling a saved video/web/image/prompt reference, or reusing a saved reference in new work, use the \`vbrew\` CLI (always with \`--json\`):
 - Inbox: \`vbrew inbox --json\`
 - Search: \`vbrew search --q "<keywords>" [--color <family>] --json\`
-- Read card + visual file paths: \`vbrew get <id> --json\`
-- Enrich (patch-only with conflict guard): \`vbrew enrich <id> --expected-recipe-hash <hash> --recipe-file <file> --json\`
-- Capture: \`vbrew add "<url|file|prompt>" [--clip-range "00:12-00:25"] --json\``;
+- Read card + original file paths: \`vbrew get <id> --json\`
+- High-density frames for a range: \`vbrew frames <id> --range "00:05-00:08" --fps 4 --json\`
+- Light organize (patch-only with conflict guard, no recipe required): \`vbrew enrich <id> --title "..." --plain-memory "..." --tags "a,b" --concepts "x,y" --timestamps-file <file> --append-timestamps --elapsed-ms <ms> --expected-recipe-hash <hash> --json\`
+- Capture: \`vbrew add "<url|file|prompt>" [--clip-range "00:12-00:25"] --json\`
+Light organize only adds title, plain memory, tags, verifiable positions and a few candidate concepts; it never overwrites the original prompt, an existing recipe, timestamps or user notes. When reusing a reference, hand over the selected original or clip first. Full workflow instructions are installed in \`skills/visualbrew/SKILL.md\`.`;
 
 function locateSkillSource(): string {
   const candidates = [

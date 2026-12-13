@@ -23,6 +23,7 @@ import {
 } from './types.js';
 import { deriveColorFamilies, normalizeDominantColors } from './colors.js';
 import {
+  appendTimestampLines,
   computeRecipeHash,
   parseCardMarkdown,
   serializeCardMarkdown,
@@ -297,8 +298,10 @@ export class VisualBrewCore {
         color_families: [],
         tags: dedupeStrings(input.tags ?? []),
         mood: dedupeStrings(input.mood ?? []),
+        candidate_concepts: [],
         user_note: (input.user_note ?? '').trim(),
         plain_memory: (input.plain_memory ?? '').trim(),
+        organize_elapsed_ms: null,
         has_source_prompt: sourcePrompt.length > 0,
         has_vibe_recipe: vibeRecipe.length > 0,
       },
@@ -408,8 +411,20 @@ export class VisualBrewCore {
 
       const nextTimestamps =
         patch.timestamps !== undefined
-          ? patch.timestamps.trim()
+          ? options.appendTimestamps
+            ? appendTimestampLines(latest.timestamps, patch.timestamps)
+            : patch.timestamps.trim()
           : latest.timestamps;
+
+      const nextCandidateConcepts =
+        patch.candidate_concepts !== undefined
+          ? dedupeStrings(patch.candidate_concepts)
+          : latest.frontmatter.candidate_concepts;
+
+      const nextOrganizeElapsedMs =
+        patch.organize_elapsed_ms !== undefined
+          ? normalizeElapsedMs(patch.organize_elapsed_ms)
+          : latest.frontmatter.organize_elapsed_ms;
 
       const merged: CardDocument = {
         ...latest,
@@ -428,10 +443,12 @@ export class VisualBrewCore {
             patch.mood !== undefined
               ? dedupeStrings(patch.mood)
               : latest.frontmatter.mood,
+          candidate_concepts: nextCandidateConcepts,
           plain_memory:
             patch.plain_memory !== undefined
               ? patch.plain_memory.trim()
               : latest.frontmatter.plain_memory,
+          organize_elapsed_ms: nextOrganizeElapsedMs,
           status: patch.status ?? 'ready',
           dominant_colors: nextDominantColors,
           color_families: nextColorFamilies,
@@ -587,6 +604,10 @@ export class VisualBrewCore {
             patch.mood !== undefined
               ? dedupeStrings(patch.mood)
               : latest.frontmatter.mood,
+          candidate_concepts:
+            patch.candidate_concepts !== undefined
+              ? dedupeStrings(patch.candidate_concepts)
+              : latest.frontmatter.candidate_concepts,
           user_note:
             patch.user_note !== undefined
               ? patch.user_note.trim()
@@ -828,6 +849,7 @@ function normalizeComparablePatchField(
       return typeof value === 'string' ? value.trim() : '';
     case 'tags':
     case 'mood':
+    case 'candidate_concepts':
       return JSON.stringify(Array.isArray(value) ? dedupeStrings(value.map(String)) : []);
     case 'dominant_colors':
       return JSON.stringify(
@@ -878,6 +900,17 @@ function detectConflictingFields(
     }
   }
   return conflicts;
+}
+
+function normalizeElapsedMs(value: number | null): number | null {
+  if (value === null) return null;
+  if (!Number.isFinite(value) || value < 0) {
+    throw new VisualBrewError(
+      'INVALID_ELAPSED_MS',
+      'organize_elapsed_ms must be a non-negative number of milliseconds'
+    );
+  }
+  return Math.round(value);
 }
 
 function dedupeStrings(arr: string[]): string[] {

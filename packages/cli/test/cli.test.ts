@@ -190,6 +190,137 @@ test('CLI full workflow: add web + video clip -> inbox -> concurrent enrich + co
   }
 });
 
+test('CLI light organize: ready without a recipe, keeps old recipe/prompt/notes, appends positions, records elapsed time and candidate concepts', () => {
+  const lib = fs.mkdtempSync(path.join(os.tmpdir(), 'vbrew-cli-light-'));
+  const positionsFile = path.join(lib, 'positions.md');
+  try {
+    const addRes = runVbrew([
+      'add',
+      'https://www.bilibili.com/video/BV1lightcli',
+      '--clip-range',
+      '00:12-00:25',
+      '--note',
+      '轨道收拢那段',
+      '--prompt',
+      '原作者提示词原文',
+      '--library',
+      lib,
+      '--json',
+    ]);
+    assert.equal(addRes.status, 0, addRes.stderr);
+    const id = JSON.parse(addRes.stdout).id;
+
+    // 旧卡：已有配方和用户手打的时间戳
+    const seed = runVbrew([
+      'update',
+      id,
+      '--recipe',
+      '### 旧配方\n- 背景 `#0A0A0F`',
+      '--timestamps',
+      '- `00:03` 用户手打的时间点',
+      '--library',
+      lib,
+      '--json',
+    ]);
+    assert.equal(seed.status, 0, seed.stderr);
+
+    const before = JSON.parse(
+      runVbrew(['get', id, '--library', lib, '--json']).stdout
+    );
+
+    // 轻整理：只补标题 / 记忆词 / 标签 / 位置 / 候选概念，不传配方
+    fs.writeFileSync(
+      positionsFile,
+      '- `00:16` 轨道收拢\n- `00:03` 用户手打的时间点\n',
+      'utf8'
+    );
+    const organize = runVbrew([
+      'enrich',
+      id,
+      '--title',
+      '轨道收拢后拉远的发布片',
+      '--plain-memory',
+      '最后镜头拉远，出现很多小窗口',
+      '--tags',
+      '轨道收拢,拉远',
+      '--concepts',
+      '镜头后拉,变焦拉远',
+      '--timestamps-file',
+      positionsFile,
+      '--append-timestamps',
+      '--elapsed-ms',
+      '18500',
+      '--expected-recipe-hash',
+      before.recipe_hash,
+      '--library',
+      lib,
+      '--json',
+    ]);
+    assert.equal(organize.status, 0, organize.stdout + organize.stderr);
+    const organized = JSON.parse(organize.stdout);
+    assert.equal(organized.card.frontmatter.status, 'ready');
+    assert.equal(organized.card.frontmatter.has_vibe_recipe, true);
+    assert.equal(organized.recipe_hash, before.recipe_hash);
+    assert.equal(organized.card.vibe_recipe, before.card.vibe_recipe);
+    assert.equal(organized.card.source_prompt, '原作者提示词原文');
+    assert.equal(organized.card.frontmatter.user_note, '轨道收拢那段');
+    assert.equal(
+      organized.card.timestamps,
+      '- `00:03` 用户手打的时间点\n- `00:16` 轨道收拢'
+    );
+    assert.deepEqual(organized.card.frontmatter.candidate_concepts, [
+      '镜头后拉',
+      '变焦拉远',
+    ]);
+    assert.equal(organized.card.frontmatter.organize_elapsed_ms, 18500);
+
+    // 候选概念可检索
+    const search = JSON.parse(
+      runVbrew(['search', '--q', '变焦拉远', '--library', lib, '--json']).stdout
+    );
+    assert.equal(search.count, 1);
+    assert.equal(search.items[0].id, id);
+
+    // 没有配方、媒体还没抓样的卡也能标为已整理，并可直接读取引用
+    const web = JSON.parse(
+      runVbrew(['add', 'https://linear.app/features', '--library', lib, '--json'])
+        .stdout
+    );
+    const webOrganized = runVbrew([
+      'enrich',
+      web.id,
+      '--title',
+      'Linear 功能页',
+      '--plain-memory',
+      '黑底网格',
+      '--library',
+      lib,
+      '--json',
+    ]);
+    assert.equal(webOrganized.status, 0, webOrganized.stdout + webOrganized.stderr);
+    const webJson = JSON.parse(webOrganized.stdout);
+    assert.equal(webJson.card.frontmatter.status, 'ready');
+    assert.equal(webJson.card.frontmatter.has_vibe_recipe, false);
+    assert.equal(webJson.media_job.steps.web_capture.status, 'pending_desktop');
+    assert.equal(runVbrew(['get', web.id, '--library', lib, '--json']).status, 0);
+
+    // 非法耗时被拒绝
+    const bad = runVbrew([
+      'enrich',
+      web.id,
+      '--elapsed-ms',
+      '-1',
+      '--library',
+      lib,
+      '--json',
+    ]);
+    assert.equal(bad.status, 1);
+    assert.equal(JSON.parse(bad.stdout).code, 'INVALID_ARGUMENT');
+  } finally {
+    fs.rmSync(lib, { recursive: true, force: true });
+  }
+});
+
 test('CLI setup-agent installs SKILL.md to all target agent directories cleanly', () => {
   const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'vbrew-home-'));
   const fakeCwd = fs.mkdtempSync(path.join(os.tmpdir(), 'vbrew-cwd-'));
@@ -213,9 +344,68 @@ test('CLI setup-agent installs SKILL.md to all target agent directories cleanly'
       assert.match(content, /name: visualbrew/);
       assert.match(content, /pending_desktop/);
       assert.match(content, /CONFLICT/);
+      assert.match(content, /--append-timestamps/);
     }
   } finally {
     fs.rmSync(fakeHome, { recursive: true, force: true });
     fs.rmSync(fakeCwd, { recursive: true, force: true });
+  }
+});
+
+test('CLI setup-agent sync restores an outdated install to the canonical SKILL.md and status reports up_to_date', () => {
+  const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'vbrew-home-sync-'));
+  try {
+    const install = runVbrew([
+      'setup-agent',
+      'codex',
+      '--home-dir',
+      fakeHome,
+      '--json',
+    ]);
+    assert.equal(install.status, 0, install.stderr);
+    const destination = JSON.parse(install.stdout).entries[0].destination;
+    const canonical = fs.readFileSync(destination, 'utf8');
+
+    // 模拟旧版本副本
+    fs.writeFileSync(destination, canonical + '\n<!-- 旧版本残留 -->\n', 'utf8');
+    const outdated = JSON.parse(
+      runVbrew(['setup-agent', 'status', '--home-dir', fakeHome, '--json']).stdout
+    );
+    assert.equal(
+      outdated.entries.find((e: { target: string }) => e.target === 'codex').status,
+      'outdated'
+    );
+    assert.equal(outdated.outdated_count, 1);
+
+    const sync = runVbrew([
+      'setup-agent',
+      'sync',
+      '--home-dir',
+      fakeHome,
+      '--json',
+    ]);
+    assert.equal(sync.status, 0, sync.stderr);
+    const syncJson = JSON.parse(sync.stdout);
+    assert.equal(syncJson.entries.length, 1);
+    assert.equal(syncJson.entries[0].target, 'codex');
+    assert.equal(syncJson.entries[0].installed, true);
+    assert.equal(fs.readFileSync(destination, 'utf8'), canonical);
+
+    const after = JSON.parse(
+      runVbrew(['setup-agent', 'status', '--home-dir', fakeHome, '--json']).stdout
+    );
+    assert.equal(
+      after.entries.find((e: { target: string }) => e.target === 'codex').status,
+      'up_to_date'
+    );
+    assert.equal(after.outdated_count, 0);
+    assert.equal(
+      after.source_skill_path.endsWith(
+        path.join('skills', 'visualbrew', 'SKILL.md')
+      ),
+      true
+    );
+  } finally {
+    fs.rmSync(fakeHome, { recursive: true, force: true });
   }
 });

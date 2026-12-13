@@ -36,8 +36,10 @@ const KNOWN_FRONTMATTER_KEYS = new Set([
   'color_families',
   'tags',
   'mood',
+  'candidate_concepts',
   'user_note',
   'plain_memory',
+  'organize_elapsed_ms',
   'has_source_prompt',
   'has_vibe_recipe',
 ]);
@@ -49,6 +51,32 @@ export function normalizeLineEndings(text: string): string {
 export function computeRecipeHash(vibeRecipe: string): string {
   const normalized = normalizeLineEndings(vibeRecipe).trim();
   return sha256Hex(normalized).slice(0, 16);
+}
+
+/**
+ * Append new timestamp/note lines to the existing section without touching what is already there.
+ * Existing lines are never rewritten or reordered, and lines that already appear are skipped,
+ * so re-organizing a card cannot lose user marks or duplicate earlier notes.
+ */
+export function appendTimestampLines(existing: string, incoming: string): string {
+  const existingText = normalizeLineEndings(existing).trim();
+  const seen = new Set(
+    existingText
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0)
+  );
+  const added: string[] = [];
+  for (const rawLine of normalizeLineEndings(incoming).split('\n')) {
+    const line = rawLine.trim();
+    if (line.length === 0 || seen.has(line)) continue;
+    seen.add(line);
+    added.push(line);
+  }
+  if (added.length === 0) return existingText;
+  return existingText.length > 0
+    ? `${existingText}\n${added.join('\n')}`
+    : added.join('\n');
 }
 
 function asString(v: unknown, fallback = ''): string {
@@ -300,6 +328,12 @@ export function parseCardMarkdown(rawMarkdown: string, fallbackId = ''): CardDoc
     fmRaw.duration_sec === null || fmRaw.duration_sec === undefined || fmRaw.duration_sec === ''
       ? null
       : Number(fmRaw.duration_sec);
+  const elapsedVal =
+    fmRaw.organize_elapsed_ms === null ||
+    fmRaw.organize_elapsed_ms === undefined ||
+    fmRaw.organize_elapsed_ms === ''
+      ? null
+      : Number(fmRaw.organize_elapsed_ms);
 
   const frontmatter: CardFrontmatter = {
     id: asString(fmRaw.id, fallbackId),
@@ -319,8 +353,13 @@ export function parseCardMarkdown(rawMarkdown: string, fallbackId = ''): CardDoc
     color_families: colorFamilies,
     tags: asStringArray(fmRaw.tags),
     mood: asStringArray(fmRaw.mood),
+    candidate_concepts: asStringArray(fmRaw.candidate_concepts),
     user_note: asString(fmRaw.user_note, ''),
     plain_memory: asString(fmRaw.plain_memory, ''),
+    organize_elapsed_ms:
+      elapsedVal !== null && Number.isFinite(elapsedVal) && elapsedVal >= 0
+        ? Math.round(elapsedVal)
+        : null,
     has_source_prompt:
       sections.source_prompt.trim().length > 0 || Boolean(fmRaw.has_source_prompt),
     has_vibe_recipe:
@@ -370,8 +409,10 @@ export function serializeCardMarkdown(doc: CardDocument): string {
     color_families: colorFamilies,
     tags: fm.tags,
     mood: fm.mood,
+    candidate_concepts: fm.candidate_concepts,
     user_note: fm.user_note,
     plain_memory: fm.plain_memory,
+    organize_elapsed_ms: fm.organize_elapsed_ms,
     has_source_prompt: hasSourcePrompt,
     has_vibe_recipe: hasVibeRecipe,
   };

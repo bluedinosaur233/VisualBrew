@@ -171,7 +171,7 @@ export const CardTile: React.FC<CardTileProps> = ({
           </div>
         )}
 
-        {/* Top-Left: Curation Status Indicator */}
+        {/* Top-Left: Curation Status Indicator (organized ≠ has a recipe) */}
         <div className="absolute top-2 left-2 flex items-center gap-1.5">
           {card.status === 'inbox' && (
             <span
@@ -182,9 +182,18 @@ export const CardTile: React.FC<CardTileProps> = ({
               待整理
             </span>
           )}
+          {card.status === 'ready' && (
+            <span
+              title="已整理（可查找，不要求有配方）"
+              className="px-2 py-0.5 rounded-full bg-black/70 backdrop-blur border border-emerald-400/40 text-[10px] font-medium text-emerald-200 flex items-center gap-1"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+              已整理
+            </span>
+          )}
           {card.has_vibe_recipe && (
             <span
-              title="已生成 AI 风格配方"
+              title="含风格配方（可选）"
               className="p-1 rounded-full bg-black/70 backdrop-blur border border-violet-400/40 text-violet-200"
             >
               <Sparkles className="w-2.5 h-2.5" />

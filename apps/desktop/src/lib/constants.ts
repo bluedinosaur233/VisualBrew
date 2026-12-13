@@ -103,18 +103,40 @@ export function extractDomain(url: string | null | undefined): string {
 }
 
 export function buildInboxAgentPrompt(): string {
-  return '请使用 VisualBrew（`vbrew inbox --json`）帮我整理收件箱里的视觉参考：视频卡控制在每张 1 分钟内高效完成（≤45秒短片单次看 `paths.original`，长视频看 `storyboard.jpg` + `paths.preview` 即可，禁止切多段耗时精读），配方精炼在 900–1500 字（提炼可迁移的配色光影、零死帧规则、通用转场语法、物理缓动参数与 5–8 个关键时间戳），用 `vbrew enrich` 带 `--expected-recipe-hash` 安全写回。';
+  return [
+    '请使用 VisualBrew（`vbrew inbox --json`）轻整理收件箱里的视觉参考。',
+    '逐卡只补：标题、白话记忆词、少量标签、可核实的位置（`--timestamps-file` 配 `--append-timestamps` 追加，不覆盖已有时间戳）和少量候选概念（`--concepts`，没把握的保持“候选”）。',
+    '不要写风格配方，不设固定字数、镜头数量、零死帧或渲染工具要求。',
+    '已有配方、原作者提示词、时间戳和我的备注原样保留。',
+    '按你实际能读的媒体选择输入；`paths.preview` 只有开头最多 12 秒且静音，不能代表整段音画。',
+    '逐卡计时并传 `--elapsed-ms`（15–30 秒是观察目标，不是硬性上限），媒体处理耗时另看 `media_job.steps.*.duration_ms`。',
+    '用 `vbrew enrich` 带 `--expected-recipe-hash` 安全写回。',
+  ].join(' ');
 }
 
-export function buildReorganizeCardPrompt(
+export function buildReorganizeCardPrompt(cardId: string, title: string): string {
+  return `请轻整理我 VisualBrew 库里的这张参考卡（ID: \`${cardId}\`，标题：「${title}」）。先执行 \`vbrew get ${cardId} --json\` 读取最新信息和 \`recipe_hash\`。只补标题、白话记忆词、少量标签、可核实的位置（\`--timestamps-file\` 配 \`--append-timestamps\` 追加，绝不覆盖已有时间戳）和少量候选概念（\`--concepts\`）；不要写风格配方，不设固定字数、镜头数量、零死帧或渲染工具要求。已有配方、原作者提示词、时间戳和我的备注原样保留。记录这张卡的耗时并传 \`--elapsed-ms\`，最后用 \`vbrew enrich ${cardId} --expected-recipe-hash <hash> ... --json\` 写回。`;
+}
+
+export function buildBreakdownAgentPrompt(
   cardId: string,
   title: string,
-  cardType: 'video' | 'web' | 'image' | 'prompt'
+  cardType: 'video' | 'web' | 'image' | 'prompt',
+  range?: string | null
 ): string {
-  if (cardType === 'video') {
-    return `请重新整理我 VisualBrew 库里的这张视频参考卡（ID: \`${cardId}\`，标题：「${title}」）。先执行 \`vbrew get ${cardId} --json\` 读取最新信息和 \`recipe_hash\`。高效原则：若视频 ≤ 45 秒可直接单次观看 \`paths.original\`；若为长视频，请看 \`paths.storyboard\` + \`paths.preview\`（必要时只对 1–2 个高光转场跑 \`vbrew frames\`），严禁把整段长视频切成很多段耗时精读。请输出 900–1500 字高信噪比的可迁移「风格与动效语法配方」（明确区分：必须迁移的视觉/缓动/防死帧规范 vs 仅供启发的原片桥段示例，附 5–10 条核心 timestamps），最后用 \`vbrew enrich ${cardId} --expected-recipe-hash <hash> --recipe-file ... --json\` 无损写回。`;
-  }
-  return `请重新整理我 VisualBrew 库里的这张参考卡（ID: \`${cardId}\`，标题：「${title}」）。先执行 \`vbrew get ${cardId} --json\` 读取原图/网页 Tokens/备注与 \`recipe_hash\`，精炼输出标题、大白话记忆词、生成方式分类（\`--visual-source\`）、标签与高信噪比 AI 风格配方（DESIGN.md / 生图结构化配方），最后用 \`vbrew enrich ${cardId} --expected-recipe-hash <hash> --recipe-file ... --json\` 无损写回。`;
+  const trimmedRange = range?.trim() ?? '';
+  const scope = trimmedRange
+    ? `范围：\`${trimmedRange}\`（本地原件时间）`
+    : '范围：整条';
+  const read =
+    trimmedRange && cardType === 'video'
+      ? `能读视频就只看 \`paths.original\` 的这一段；只能读图就执行 \`vbrew frames ${cardId} --range "${trimmedRange}" --fps 4 --json\` 看局部抽帧。`
+      : '能读视频就直接看 `paths.original`；只能读图就看 `paths.storyboard`，必要时对关键处执行 `vbrew frames`。';
+  const previewNote =
+    cardType === 'video'
+      ? '`paths.preview` 只有开头最多 12 秒且静音，不能代表整段音画。'
+      : '';
+  return `请对我在 VisualBrew 库里的这张参考卡（ID: \`${cardId}\`，标题：「${title}」）做一次按需专业拆解，${scope}。先执行 \`vbrew get ${cardId} --json\` 读取原件路径、我的备注、已有时间戳和 \`recipe_hash\`。${read}${previewNote}逐条输出：先用白话描述看得见的变化，再给中英文名称、判断依据、表达效果、适用与不适用场景，最后附一句可编辑的创作描述。区分画面事实、专业判断和实现建议；没有依据的地方直接说不确定，不要编造术语、插件或参数。不要覆盖 \`vibe_recipe\`、原作者提示词、我的备注和已有时间戳；拆解结果先发在对话里。`;
 }
 
 export function buildReferenceAgentPrompt(
@@ -122,8 +144,15 @@ export function buildReferenceAgentPrompt(
   title: string,
   cardType?: 'video' | 'web' | 'image' | 'prompt'
 ): string {
-  if (cardType === 'video') {
-    return `请参考我 VisualBrew 库里的这张视频参考卡（ID: \`${cardId}\`，标题：「${title}」）。先执行 \`vbrew get ${cardId} --json\` 读取风格与动效语法配方、精确色值与视觉路径（如果你原生支持看视频也可顺便看 \`paths.original\`/\`paths.preview\` 感受节奏；只支持看图时可对想借鉴的 1–2 处转场用 \`vbrew frames ${cardId} --range ... --fps 4\`）。重要原则：1) **以当前目标主题自身的叙事逻辑与核心内容为主**，只迁移参考片的视觉配色、光影材质、缓动物理与转场手法，**严禁把仅属于原片业务的特定桥段或无关组件生搬硬套**；2) 保持零死帧、真实微交互与声画卡点；3) 首版渲染后复核动效节奏并精修一轮。`;
-  }
-  return `请参考我 VisualBrew 库里的这张视觉卡片（ID: \`${cardId}\`，标题：「${title}」）。先执行 \`vbrew get ${cardId} --json\` 读取完整风格配方、色值、用户备注并查看原图/Tokens，以当前需求自身的逻辑为主，精准还原它的视觉气质与细节。`;
+  const readOriginal =
+    cardType === 'video'
+      ? `能读视频和音频就直接看 \`paths.original\`（片段卡看 \`clip_range\` 范围）；只能读图就看 \`paths.storyboard\`，并对要借鉴的区间执行 \`vbrew frames ${cardId} --range ... --fps 4\`。`
+      : cardType === 'web'
+        ? '看 `paths.original` 全页长图或 `paths.cover` 首屏，并读 `paths.webTokens` 里实测的色值与字体。'
+        : '看 `paths.original`（或 `paths.cover`）。';
+  const previewNote =
+    cardType === 'video'
+      ? '`paths.preview` 只有开头最多 12 秒且静音，不能代表整段音画。'
+      : '';
+  return `请参考我 VisualBrew 库里的这张参考卡（ID: \`${cardId}\`，标题：「${title}」）。先执行 \`vbrew get ${cardId} --json\`。优先直接用原件：${readOriginal}${previewNote}再读我的备注（个人取舍）和已测数据（\`dominant_colors\`、\`duration_sec\`、已有时间戳）。以当前项目自身的叙事和内容为主，只借鉴你确认看到的画面；原片自己的业务内容不是模板。读不到素材时说明缺口，不要凭空补细节。`;
 }

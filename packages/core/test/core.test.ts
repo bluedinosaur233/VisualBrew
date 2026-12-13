@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import {
   VisualBrewConflictError,
   VisualBrewCore,
@@ -209,6 +210,103 @@ test('concurrent enrich preserves user_note & custom sections, and detects CONFL
   }
 });
 
+test('light organize marks a card ready without a recipe and preserves prompt, old recipe, notes, timestamps and custom sections', async () => {
+  const lib = makeTempLibrary();
+  const core = createVisualBrewCore({ libraryPath: lib });
+  try {
+    const created = await core.add({
+      input: 'https://www.bilibili.com/video/BV1lightorganize',
+      clip_range: '00:12-00:25',
+      user_note: '轨道收拢那段很喜欢',
+      source_prompt: '原作者提示词原文',
+    });
+    const id = created.card.frontmatter.id;
+
+    // 旧卡：已有配方、时间戳和用户手写段落
+    await core.update(id, {
+      vibe_recipe: '### 旧配方\n- 背景 `#0A0A0F`',
+      timestamps: '- `00:03` 用户手打的时间点',
+    });
+    const rawMd = fs.readFileSync(created.paths.cardMd, 'utf8');
+    fs.writeFileSync(
+      created.paths.cardMd,
+      rawMd + '\n## 用户手写补充\n这一段不能丢\n',
+      'utf8'
+    );
+
+    const before = core.get(id);
+    const oldRecipeHash = before.recipe_hash;
+
+    const organized = await core.enrich(
+      id,
+      {
+        title: '轨道收拢后拉远的发布片',
+        plain_memory: '最后镜头拉远，出现很多小窗口',
+        tags: ['轨道收拢', '拉远'],
+        candidate_concepts: ['镜头后拉', '变焦拉远'],
+        timestamps: '- `00:16` 轨道收拢\n- `00:03` 用户手打的时间点',
+        organize_elapsed_ms: 18500,
+      },
+      { expectedRecipeHash: oldRecipeHash, appendTimestamps: true }
+    );
+
+    assert.equal(organized.card.frontmatter.status, 'ready');
+    assert.equal(organized.card.frontmatter.has_vibe_recipe, true);
+    assert.equal(organized.recipe_hash, oldRecipeHash);
+    assert.equal(organized.card.vibe_recipe, before.card.vibe_recipe);
+    assert.equal(organized.card.source_prompt, '原作者提示词原文');
+    assert.equal(organized.card.frontmatter.user_note, '轨道收拢那段很喜欢');
+    assert.equal(
+      organized.card.timestamps,
+      '- `00:03` 用户手打的时间点\n- `00:16` 轨道收拢'
+    );
+    assert.equal(organized.card.custom_sections.length, 1);
+    assert.equal(organized.card.custom_sections[0].heading, '用户手写补充');
+    assert.deepEqual(organized.card.frontmatter.candidate_concepts, [
+      '镜头后拉',
+      '变焦拉远',
+    ]);
+    assert.equal(organized.card.frontmatter.organize_elapsed_ms, 18500);
+
+    // 再次轻整理：同样的位置不会重复追加，已有行原样保留
+    const again = await core.enrich(
+      id,
+      { timestamps: '- `00:16` 轨道收拢' },
+      { appendTimestamps: true }
+    );
+    assert.equal(again.card.timestamps, organized.card.timestamps);
+
+    // 候选概念可以被检索到
+    const hits = core.search({ q: '变焦拉远' });
+    assert.equal(hits.length, 1);
+    assert.equal(hits[0].id, id);
+    assert.deepEqual(hits[0].candidate_concepts, ['镜头后拉', '变焦拉远']);
+
+    // 没有配方的卡也能标为已整理
+    const fresh = await core.add({ input: 'https://linear.app/features' });
+    const freshId = fresh.card.frontmatter.id;
+    const organizedNoRecipe = await core.enrich(freshId, {
+      title: 'Linear 功能页',
+      plain_memory: '黑底网格',
+    });
+    assert.equal(organizedNoRecipe.card.frontmatter.status, 'ready');
+    assert.equal(organizedNoRecipe.card.frontmatter.has_vibe_recipe, false);
+    assert.equal(organizedNoRecipe.card.vibe_recipe, '');
+    assert.equal(organizedNoRecipe.card.frontmatter.organize_elapsed_ms, null);
+    assert.deepEqual(organizedNoRecipe.card.frontmatter.candidate_concepts, []);
+
+    // 非法耗时被拒绝，不写盘
+    await assert.rejects(
+      () => core.enrich(freshId, { organize_elapsed_ms: -5 }),
+      /non-negative/
+    );
+    assert.equal(core.get(freshId).card.frontmatter.organize_elapsed_ms, null);
+  } finally {
+    core.close();
+    fs.rmSync(lib, { recursive: true, force: true });
+  }
+});
+
 test('SQLite deletion, full reindex, incremental self-heal, and CJK fuzzy + color search', async () => {
   const lib = makeTempLibrary();
   const core = createVisualBrewCore({ libraryPath: lib });
@@ -275,6 +373,42 @@ test('SQLite deletion, full reindex, incremental self-heal, and CJK fuzzy + colo
       core2.close();
     }
   } finally {
+    fs.rmSync(lib, { recursive: true, force: true });
+  }
+});
+
+test('index built before candidate_concepts existed is migrated in place', async () => {
+  const lib = makeTempLibrary();
+  const core = createVisualBrewCore({ libraryPath: lib });
+  let id = '';
+  try {
+    const rec = await core.add({ type: 'prompt', title: '旧索引卡', tags: ['旧'] });
+    id = rec.card.frontmatter.id;
+  } finally {
+    core.close();
+  }
+
+  // 模拟旧版本索引：去掉新列
+  const db = new DatabaseSync(getLibraryIndexDbPath(lib));
+  try {
+    db.exec('ALTER TABLE cards DROP COLUMN candidate_concepts_json;');
+  } finally {
+    db.close();
+  }
+
+  const reopened = createVisualBrewCore({ libraryPath: lib });
+  try {
+    const hits = reopened.search({ q: '旧索引卡' });
+    assert.equal(hits.length, 1);
+    assert.deepEqual(hits[0].candidate_concepts, []);
+
+    const enriched = await reopened.enrich(id, {
+      candidate_concepts: ['变焦拉远'],
+    });
+    assert.deepEqual(enriched.card.frontmatter.candidate_concepts, ['变焦拉远']);
+    assert.equal(reopened.search({ q: '变焦拉远' }).length, 1);
+  } finally {
+    reopened.close();
     fs.rmSync(lib, { recursive: true, force: true });
   }
 });
