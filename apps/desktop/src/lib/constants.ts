@@ -85,6 +85,22 @@ export const MEDIA_STATUS_STYLES: Record<MediaStepStatus, { label: string; class
   skipped: { label: '跳过', className: 'bg-zinc-200/70 dark:bg-zinc-800/70 text-zinc-500 border-zinc-300 dark:border-zinc-700/40' },
 };
 
+// Use local playback time for exports. Rounding to seconds can collapse short ranges.
+export function formatPlaybackTime(seconds: number): string {
+  // Compensate for floating point error at exact milliseconds (e.g. 1.001).
+  const ms = Math.floor(seconds * 1000 * (1 + Number.EPSILON));
+  const minutes = String(Math.floor(ms / 60000)).padStart(2, '0');
+  const whole = String(Math.floor(ms / 1000) % 60).padStart(2, '0');
+  const fraction = ms % 1000 ? '.' + String(ms % 1000).padStart(3, '0') : '';
+  return `${minutes}:${whole}${fraction}`;
+}
+
+export function parseRangeSeconds(raw: string): number | null {
+  const match = raw.trim().match(/^(\d{1,5}):([0-5]\d(?:\.\d{1,3})?)$/);
+  if (!match) return null;
+  return (Number(match[1]) * 60000 + Math.round(Number(match[2]) * 1000)) / 1000;
+}
+
 export function formatDuration(sec: number | null | undefined): string {
   if (!sec || !Number.isFinite(sec)) return '';
   const total = Math.max(0, Math.round(sec));

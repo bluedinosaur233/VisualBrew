@@ -338,10 +338,15 @@ test('CLI terms, search and user edits use the same vocabulary', () => {
     const initial = cli('enrich', id, '--concepts', '镜头后拉');
     assert.equal(cli('search', '--q', 'Dolly Out').items[0].concept_match.id, term.id);
     cli('update', id, '--concepts', '后拉观感', '--expected-revision', String(initial.card.frontmatter.revision));
-    cli('enrich', id, '--concepts', 'camera.dolly-out');
+    cli('update', id, '--timestamps', '00:03.125 用户标记');
+    cli('enrich', id, '--concepts', 'camera.dolly-out', '--elapsed-ms', '1250',
+      '--timestamps', '00:03.500 界面缩小', '--append-timestamps');
     cli('reindex');
     assert.equal(cli('search', '--q', 'Dolly Out').count, 0);
-    assert.deepEqual(cli('get', id).card.frontmatter.candidate_concepts, ['后拉观感']);
+    const { card } = cli('get', id);
+    assert.deepEqual(card.frontmatter.candidate_concepts, ['后拉观感']);
+    assert.equal(card.frontmatter.organize_elapsed_ms, 1250);
+    assert.equal(card.timestamps, '00:03.125 用户标记\n00:03.500 界面缩小');
     assert.equal(cli('search', '--q', '界面缩小、周围卡片出现').items[0].concept_match.status, 'candidate');
   } finally {
     fs.rmSync(lib, { recursive: true, force: true });

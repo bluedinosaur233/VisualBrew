@@ -32,7 +32,8 @@ import {
   buildBreakdownAgentPrompt,
   buildReferenceAgentPrompt,
   buildReorganizeCardPrompt,
-  formatDuration,
+  formatPlaybackTime,
+  parseRangeSeconds,
 } from '../lib/constants';
 
 interface CardDetailModalProps {
@@ -488,7 +489,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
 
   const handleAddTimestamp = () => {
     const sec = videoRef.current?.currentTime ?? 0;
-    const label = formatDuration(sec) || '00:00';
+    const label = formatPlaybackTime(sec);
     const next = timestamps.trim()
       ? `${timestamps.trim()}\n- \`${label}\` 亮点备注`
       : `- \`${label}\` 亮点备注`;
@@ -496,13 +497,13 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
     onToast(`已打点 ${label}，记得点击保存`);
   };
 
-  const currentVideoTimeLabel = () =>
-    formatDuration(videoRef.current?.currentTime ?? 0) || '00:00';
-
-  const parseRangeSeconds = (raw: string): number | null => {
-    const match = raw.trim().match(/^(\d{1,3}):([0-5]\d)$/);
-    if (!match) return null;
-    return Number(match[1]) * 60 + Number(match[2]);
+  const useCurrentTime = (setTime: (value: string) => void) => {
+    const video = videoRef.current;
+    if (!video || video.readyState < 1) {
+      onToast('请先打开播放器，等待视频加载');
+      return;
+    }
+    setTime(formatPlaybackTime(video.currentTime));
   };
 
   const handleCopyBreakdownPrompt = () => {
@@ -513,7 +514,12 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
       const start = parseRangeSeconds(rangeStart);
       const end = parseRangeSeconds(rangeEnd);
       if (start === null || end === null || end <= start) {
-        onToast('请先填写有效的起止时间（分:秒），结束需晚于开始');
+        onToast('请填写有效时间（如 00:03.125），结束需晚于开始');
+        return;
+      }
+      const duration = record.paths.original && videoRef.current?.duration;
+      if (typeof duration === 'number' && Number.isFinite(duration) && end > duration) {
+        onToast('结束时间超过了当前视频时长');
         return;
       }
       range = `${rangeStart.trim()}-${rangeEnd.trim()}`;
@@ -1313,7 +1319,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                       className="w-20 h-7 px-2 rounded-md bg-white dark:bg-[#161621] border border-zinc-200 dark:border-white/[0.08] text-xs font-mono text-zinc-800 dark:text-zinc-200 outline-none"
                     />
                     <button
-                      onClick={() => setRangeStart(currentVideoTimeLabel())}
+                      onClick={() => useCurrentTime(setRangeStart)}
                       title="取当前播放位置作为起点"
                       className="h-7 px-2 rounded-md text-[11px] bg-white dark:bg-white/[0.05] hover:bg-zinc-100 dark:hover:bg-white/[0.1] border border-zinc-200 dark:border-white/[0.07] text-zinc-600 dark:text-zinc-300 cursor-pointer"
                     >
@@ -1327,7 +1333,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                       className="w-20 h-7 px-2 rounded-md bg-white dark:bg-[#161621] border border-zinc-200 dark:border-white/[0.08] text-xs font-mono text-zinc-800 dark:text-zinc-200 outline-none"
                     />
                     <button
-                      onClick={() => setRangeEnd(currentVideoTimeLabel())}
+                      onClick={() => useCurrentTime(setRangeEnd)}
                       title="取当前播放位置作为终点"
                       className="h-7 px-2 rounded-md text-[11px] bg-white dark:bg-white/[0.05] hover:bg-zinc-100 dark:hover:bg-white/[0.1] border border-zinc-200 dark:border-white/[0.07] text-zinc-600 dark:text-zinc-300 cursor-pointer"
                     >
