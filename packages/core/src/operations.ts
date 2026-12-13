@@ -22,6 +22,7 @@ import {
   VisualBrewNotFoundError,
 } from './types.js';
 import { deriveColorFamilies, normalizeDominantColors } from './colors.js';
+import { applyConceptReviews, editConcepts } from './visual-terms.js';
 import {
   computeRecipeHash,
   parseCardMarkdown,
@@ -293,6 +294,8 @@ export class VisualBrewCore {
         color_families: [],
         tags: dedupeStrings(input.tags ?? []),
         mood: dedupeStrings(input.mood ?? []),
+        candidate_concepts: [],
+        concept_reviews: [],
         user_note: (input.user_note ?? '').trim(),
         plain_memory: (input.plain_memory ?? '').trim(),
         has_source_prompt: sourcePrompt.length > 0,
@@ -407,6 +410,11 @@ export class VisualBrewCore {
           ? patch.timestamps.trim()
           : latest.timestamps;
 
+      const nextCandidateConcepts =
+        patch.candidate_concepts !== undefined
+          ? applyConceptReviews(patch.candidate_concepts, latest.frontmatter.concept_reviews)
+          : latest.frontmatter.candidate_concepts;
+
       const merged: CardDocument = {
         ...latest,
         frontmatter: {
@@ -424,6 +432,7 @@ export class VisualBrewCore {
             patch.mood !== undefined
               ? dedupeStrings(patch.mood)
               : latest.frontmatter.mood,
+          candidate_concepts: nextCandidateConcepts,
           plain_memory:
             patch.plain_memory !== undefined
               ? patch.plain_memory.trim()
@@ -583,6 +592,9 @@ export class VisualBrewCore {
             patch.mood !== undefined
               ? dedupeStrings(patch.mood)
               : latest.frontmatter.mood,
+          ...(patch.candidate_concepts !== undefined
+            ? editConcepts(latest.frontmatter, patch.candidate_concepts)
+            : {}),
           user_note:
             patch.user_note !== undefined
               ? patch.user_note.trim()
@@ -859,6 +871,7 @@ function normalizeComparablePatchField(
       return typeof value === 'string' ? value.trim() : '';
     case 'tags':
     case 'mood':
+    case 'candidate_concepts':
       return JSON.stringify(Array.isArray(value) ? dedupeStrings(value.map(String)) : []);
     case 'dominant_colors':
       return JSON.stringify(
