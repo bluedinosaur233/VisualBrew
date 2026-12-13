@@ -102,9 +102,13 @@ export function extractDomain(url: string | null | undefined): string {
   }
 }
 
+const termGuidance = '先查 `vbrew terms --json`，区分通行术语和描述性说法，尊重 `concept_reviews` 中的修正与驳回。仅见界面缩小、周围卡片出现且没有透视变化证据时，只描述后拉观感。';
+const fontGuidance = '截图只按字形讨论类别，候选字体要有依据。CSS 声明只给候选顺序，实际渲染须有对应元素的 `rendered_fonts` 等证据。';
+
 export function buildInboxAgentPrompt(): string {
   return [
     '请使用 VisualBrew（`vbrew inbox --json`）轻整理收件箱里的视觉参考。',
+    termGuidance,
     '逐卡只补：标题、白话记忆词、少量标签、可核实的位置（`--timestamps-file` 配 `--append-timestamps` 追加，不覆盖已有时间戳）和少量候选概念（`--concepts`，没把握的保持“候选”）。',
     '不要写风格配方，不设固定字数、镜头数量、零死帧或渲染工具要求。',
     '已有配方、原作者提示词、时间戳和我的备注原样保留。',
@@ -115,7 +119,7 @@ export function buildInboxAgentPrompt(): string {
 }
 
 export function buildReorganizeCardPrompt(cardId: string, title: string): string {
-  return `请轻整理我 VisualBrew 库里的这张参考卡（ID: \`${cardId}\`，标题：「${title}」）。先执行 \`vbrew get ${cardId} --json\` 读取最新信息和 \`recipe_hash\`。只补标题、白话记忆词、少量标签、可核实的位置（\`--timestamps-file\` 配 \`--append-timestamps\` 追加，绝不覆盖已有时间戳）和少量候选概念（\`--concepts\`）；不要写风格配方，不设固定字数、镜头数量、零死帧或渲染工具要求。已有配方、原作者提示词、时间戳和我的备注原样保留。记录这张卡的耗时并传 \`--elapsed-ms\`，最后用 \`vbrew enrich ${cardId} --expected-recipe-hash <hash> ... --json\` 写回。`;
+  return `请轻整理我 VisualBrew 库里的这张参考卡（ID: \`${cardId}\`，标题：「${title}」）。先执行 \`vbrew get ${cardId} --json\` 读取最新信息和 \`recipe_hash\`。${termGuidance}只补标题、白话记忆词、少量标签、可核实的位置（\`--timestamps-file\` 配 \`--append-timestamps\` 追加，绝不覆盖已有时间戳）和少量候选概念（\`--concepts\`）；不要写风格配方，不设固定字数、镜头数量、零死帧或渲染工具要求。已有配方、原作者提示词、时间戳和我的备注原样保留。记录这张卡的耗时并传 \`--elapsed-ms\`，最后用 \`vbrew enrich ${cardId} --expected-recipe-hash <hash> ... --json\` 写回。`;
 }
 
 export function buildBreakdownAgentPrompt(
@@ -128,15 +132,16 @@ export function buildBreakdownAgentPrompt(
   const scope = trimmedRange
     ? `范围：\`${trimmedRange}\`（本地原件时间）`
     : '范围：整条';
-  const read =
-    trimmedRange && cardType === 'video'
-      ? `能读视频就只看 \`paths.original\` 的这一段；只能读图就执行 \`vbrew frames ${cardId} --range "${trimmedRange}" --fps 4 --json\` 看局部抽帧。`
+  const read = cardType !== 'video'
+    ? '查看原图或截图，有网页抓样时读取 `paths.webTokens`。' + fontGuidance
+    : trimmedRange
+      ? `能读视频就执行 \`vbrew clip ${cardId} --range "${trimmedRange}" --json\`，查看返回的 \`outputPath\` 和 \`hasAudio\`。只能读图就执行 \`vbrew frames ${cardId} --range "${trimmedRange}" --fps 4 --json\` 看局部抽帧。片段卡直接使用本地时间。`
       : '能读视频就直接看 `paths.original`；只能读图就看 `paths.storyboard`，必要时对关键处执行 `vbrew frames`。';
   const previewNote =
     cardType === 'video'
       ? '`paths.preview` 只有开头最多 12 秒且静音，不能代表整段音画。'
       : '';
-  return `请对我在 VisualBrew 库里的这张参考卡（ID: \`${cardId}\`，标题：「${title}」）做一次按需专业拆解，${scope}。先执行 \`vbrew get ${cardId} --json\` 读取原件路径、我的备注、已有时间戳和 \`recipe_hash\`。${read}${previewNote}逐条输出：先用白话描述看得见的变化，再给中英文名称、判断依据、表达效果、适用与不适用场景，最后附一句可编辑的创作描述。区分画面事实、专业判断和实现建议；没有依据的地方直接说不确定，不要编造术语、插件或参数。不要覆盖 \`vibe_recipe\`、原作者提示词、我的备注和已有时间戳；拆解结果先发在对话里。`;
+  return `请对我在 VisualBrew 库里的这张参考卡（ID: \`${cardId}\`，标题：「${title}」）做一次按需专业拆解，${scope}。先执行 \`vbrew get ${cardId} --json\` 读取原件路径、我的备注、已有时间戳和 \`recipe_hash\`。${read}${previewNote}${termGuidance}逐条标明位置、实际看过的素材和缺失证据。用白话写画面事实，再写专业判断、线索与其他可能。有依据才列术语 ID、中英文名及出处。说明表达效果、适用与不适用场景，另列可选实现建议，附一句可编辑的创作描述。不要编造术语、插件、参数或字体型号。保留 \`vibe_recipe\`、原作者提示词、我的备注和已有时间戳，拆解结果先发在对话里。`;
 }
 
 export function buildReferenceAgentPrompt(
@@ -146,9 +151,9 @@ export function buildReferenceAgentPrompt(
 ): string {
   const readOriginal =
     cardType === 'video'
-      ? `能读视频和音频就直接看 \`paths.original\`（片段卡看 \`clip_range\` 范围）；只能读图就看 \`paths.storyboard\`，并对要借鉴的区间执行 \`vbrew frames ${cardId} --range ... --fps 4\`。`
+      ? `能读视频和音频就直接看 \`paths.original\`，片段卡已经裁好，无需再加偏移。只能读图就看 \`paths.storyboard\`，用 \`vbrew frames ${cardId} --range ... --fps 4 --json\` 回看局部动作，用 \`vbrew frames ${cardId} --at ... --json\` 查看原尺寸细节。`
       : cardType === 'web'
-        ? '看 `paths.original` 全页长图或 `paths.cover` 首屏，并读 `paths.webTokens` 里实测的色值与字体。'
+        ? '看 `paths.original` 全页长图或 `paths.cover` 首屏，并读 `paths.webTokens` 里的色值与字体记录。' + fontGuidance
         : '看 `paths.original`（或 `paths.cover`）。';
   const previewNote =
     cardType === 'video'

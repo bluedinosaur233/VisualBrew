@@ -22,6 +22,7 @@ import {
   VisualBrewNotFoundError,
 } from './types.js';
 import { deriveColorFamilies, normalizeDominantColors } from './colors.js';
+import { applyConceptReviews, editConcepts } from './visual-terms.js';
 import {
   appendTimestampLines,
   computeRecipeHash,
@@ -67,6 +68,9 @@ import { createDefaultMediaHandlers } from './media/default-handlers.js';
 import { runDoctor } from './media/tools.js';
 import {
   type MotionStripResult,
+  assertDistinctVideoOutput,
+  exportVideoClip,
+  exportVideoFrame,
   generateMotionStrip,
 } from './media/video.js';
 import type { DoctorReport } from './types.js';
@@ -230,14 +234,7 @@ export class VisualBrewCore {
   async add(input: AddCardInput): Promise<CardRecord> {
     let normalizedClipRange: string | null = null;
     if (input.clip_range && input.clip_range.trim().length > 0) {
-      try {
-        normalizedClipRange = parseClipRange(input.clip_range).normalized;
-      } catch (err) {
-        throw new VisualBrewError(
-          'INVALID_CLIP_RANGE',
-          err instanceof Error ? err.message : String(err)
-        );
-      }
+      normalizedClipRange = parseClipRange(input.clip_range).normalized;
     }
 
     const classified = classifyInput({
@@ -299,6 +296,7 @@ export class VisualBrewCore {
         tags: dedupeStrings(input.tags ?? []),
         mood: dedupeStrings(input.mood ?? []),
         candidate_concepts: [],
+        concept_reviews: [],
         user_note: (input.user_note ?? '').trim(),
         plain_memory: (input.plain_memory ?? '').trim(),
         organize_elapsed_ms: null,
@@ -418,7 +416,7 @@ export class VisualBrewCore {
 
       const nextCandidateConcepts =
         patch.candidate_concepts !== undefined
-          ? dedupeStrings(patch.candidate_concepts)
+          ? applyConceptReviews(patch.candidate_concepts, latest.frontmatter.concept_reviews)
           : latest.frontmatter.candidate_concepts;
 
       const nextOrganizeElapsedMs =
@@ -604,10 +602,9 @@ export class VisualBrewCore {
             patch.mood !== undefined
               ? dedupeStrings(patch.mood)
               : latest.frontmatter.mood,
-          candidate_concepts:
-            patch.candidate_concepts !== undefined
-              ? dedupeStrings(patch.candidate_concepts)
-              : latest.frontmatter.candidate_concepts,
+          ...(patch.candidate_concepts !== undefined
+            ? editConcepts(latest.frontmatter, patch.candidate_concepts)
+            : {}),
           user_note:
             patch.user_note !== undefined
               ? patch.user_note.trim()
@@ -804,6 +801,51 @@ export class VisualBrewCore {
     });
   }
 
+  private videoExport(cardId: string, name: string, outPath?: string) {
+    const rec = this.get(cardId);
+    if (rec.card.frontmatter.type !== 'video') {
+      throw new VisualBrewError('INVALID_ARGUMENT', 'A video card is required.');
+    }
+    // Clip cards already contain the trimmed original. Never seek in the muted
+    // preview or apply the source offset to the local file.
+    const videoPath = rec.paths.original;
+    if (!videoPath) {
+      throw new VisualBrewError('MEDIA_MISSING',
+        `Missing original video. Run \`vbrew process ${cardId}\` first.`);
+    }
+    const outputPath = outPath
+      ? path.resolve(outPath)
+      : path.join(rec.paths.derivedDir, name.replace(/[^0-9a-zA-Z_.-]+/g, '_'));
+    if (rec.media_job.source_file) {
+      assertDistinctVideoOutput(rec.media_job.source_file, outputPath);
+    }
+    const relative = path.relative(getItemsRootDir(this.libraryPath), outputPath);
+    if (/^[^\\/]+[\\/]media[\\/]original\./i.test(relative)) {
+      throw new VisualBrewError('INVALID_ARGUMENT', 'Cannot export to a reserved original media path.');
+    }
+    const ext = path.extname(name);
+    if (path.extname(outputPath).toLowerCase().replace('.jpeg', '.jpg') !== ext) {
+      throw new VisualBrewError('INVALID_ARGUMENT', `Expected a ${ext} output path.`);
+    }
+    const offset = rec.media_job.video_mode === 'clip' && rec.media_job.clip_range
+      ? parseClipRange(rec.media_job.clip_range).startSec : 0;
+    return { videoPath, outputPath, offset };
+  }
+
+  async extractVideoFrame(cardId: string, options: { at: string; outPath?: string }) {
+    const { at, outPath } = options;
+    const { videoPath, outputPath, offset } = this.videoExport(cardId, `frame_${at}.png`, outPath);
+    const frame = await exportVideoFrame({ videoPath, outputPath, at });
+    return { ...frame, sourceTimestampSec: offset + frame.timestampSec };
+  }
+
+  async extractVideoClip(cardId: string, options: { range: string; outPath?: string }) {
+    const { range, outPath } = options;
+    const { videoPath, outputPath, offset } = this.videoExport(cardId, `clip_${range}.mp4`, outPath);
+    const clip = await exportVideoClip({ videoPath, outputPath, range });
+    return { ...clip, sourceStartSec: offset + clip.startSec, sourceEndSec: offset + clip.endSec };
+  }
+
   async extractMotionFrames(
     cardId: string,
     options: {
@@ -813,18 +855,8 @@ export class VisualBrewCore {
       outPath?: string;
     }
   ): Promise<MotionStripResult> {
-    const rec = this.get(cardId);
-    const videoPath = rec.paths.original ?? rec.paths.preview;
-    if (!videoPath || !fs.existsSync(videoPath)) {
-      throw new VisualBrewError(
-        'MEDIA_MISSING',
-        `Card ${cardId} does not have a local video file yet. Run \`vbrew process ${cardId}\` first.`
-      );
-    }
     const safeSlug = options.range.replace(/[^0-9a-zA-Z_-]+/g, '_');
-    const outputPath = options.outPath
-      ? path.resolve(options.outPath)
-      : path.join(rec.paths.derivedDir, `motion_${safeSlug}.jpg`);
+    const { videoPath, outputPath } = this.videoExport(cardId, `motion_${safeSlug}.jpg`, options.outPath);
     return generateMotionStrip({
       videoPath,
       outputPath,

@@ -100,7 +100,8 @@ async function startFixtureWebServer() {
     <body>
       <main class="hero">
         <h1>Brew Visual References</h1>
-        <p style="color:#94A3B8;font-size:20px;">Dark minimal surface with restrained violet glow.</p>
+        <p style="color:#94A3B8;font-size:20px;font-family:'VB Missing Fixture 20', sans-serif">Dark minimal surface with restrained violet glow.</p>
+        <code></code>
         <button class="cta">Get Started</button>
         <div class="glow-panel"></div>
       </main>
@@ -248,6 +249,14 @@ async function main() {
       fs.readFileSync(webAfterDesktop.paths.webTokens, 'utf8')
     );
     assert.ok(tokens.fonts.includes('Space Grotesk'));
+    const heading = tokens.font_samples.find(s => s.selector === 'h1');
+    assert.match(heading.font_family, /Space Grotesk.*Inter.*sans-serif/);
+    const paragraph = tokens.font_samples.find(s => s.selector === 'p');
+    assert.match(paragraph.font_family, /VB Missing Fixture 20.*sans-serif/);
+    assert.ok(paragraph.rendered_fonts?.length > 0);
+    assert.ok(!paragraph.rendered_fonts.includes('VB Missing Fixture 20'));
+    assert.equal(tokens.font_samples.find(s => s.selector === 'code').rendered_fonts, null);
+    console.log('  [OK] CSS fallback verified by glyph usage:', paragraph);
     console.log(
       `  [OK] Real Electron BrowserWindow captured screenshot + CSS tokens (${tokens.colors.join(', ')}) & skipped already-done card`
     );

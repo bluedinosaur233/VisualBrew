@@ -12,7 +12,7 @@ VisualBrew 是一个面向 Vibe Coding 与 AI 视觉创作时代的**开源、�
 
 ## 核心能力（v0.1）
 
-- **全类型参考收录**：支持网页 URL（Electron 离屏全页截图 + CSS 精确色值与字体提取）、B 站 / YouTube / X 视频（支持全片与 `--clip-range` 精彩片段模式、自动生成 `preview.webm` 与时间码分镜故事板）、本地图片/剪贴板粘贴、以及生图提示词分类（`diffusion` / `code_art` / `design_ui` / `photo_real`）。
+- **全类型参考收录**：支持网页 URL（Electron 离屏全页截图、CSS 色值与字体候选、局部渲染字体采样）、B 站 / YouTube / X 视频（支持全片与 `--clip-range` 精彩片段模式、自动生成 `preview.webm` 与时间码分镜故事板）、本地图片/剪贴板粘贴、以及生图提示词分类（`diffusion` / `code_art` / `design_ui` / `photo_real`）。
 - **动效语法与高精度抽帧**：内置 `vbrew frames <id> --range 00:12-00:15 --fps 4` 为不支持原生看视频的模型生成关键转场高频连拍图；支持在桌面端一键复制「轻整理此卡」「按需专业拆解」「给 Agent 参考」指令。
 - **凭印象相关度召回**：支持中英文大白话记忆词、主色系（色块自动聚类）、标签与来源类型混合筛选，搜索时自动按权重相关度排序。
 - **默认轻整理，按需才拆解**：整理一张卡只补标题、白话记忆词、少量标签、可核实的位置和少量候选概念，不写配方，也不设固定字数、镜头数或零死帧规则；`ready` 只表示「已整理 = 可查找」，不要求有配方。想深入学习时再按需发起专业拆解（整条或自选区间），复用时优先交付原件/片段、个人备注与已测数据。
@@ -108,8 +108,14 @@ vbrew inbox --json
 # 读取单张卡片完整内容与路径
 vbrew get <id> --json
 
-# 提取视频某段关键转场的高频连拍图（供仅支持看图的 Agent 精细拆解动效）
-vbrew frames <id> --range 00:12-00:15 --fps 4 --json
+# 按中文、英文、别名或 ID 查词。省略名称可列出整份词表
+vbrew terms "Dolly Out" --json
+vbrew search --q "镜头后拉" --json
+
+# 按卡片本地时间导出原尺寸单帧、范围连拍或带声片段
+vbrew frames <id> --at 00:04.125 --json
+vbrew frames <id> --range 00:03-00:06 --fps 4 --json
+vbrew clip <id> --range 00:03-00:06 --json
 
 # Agent 轻整理写回（并发安全，绝不覆盖 user_note / 原作者提示词 / 已有配方，同段落冲突报 CONFLICT）
 vbrew enrich <id> --title "..." --tags "暗黑科技,Linear风" --plain-memory "..." --concepts "镜头后拉,变焦拉远" --timestamps-file positions.md --append-timestamps --elapsed-ms 18500 --expected-recipe-hash <hash> --json
@@ -127,7 +133,13 @@ vbrew process [id] --json
 vbrew reindex --json
 ```
 
+片段卡从 00:00 开始计时。导入 01:00–01:20 后，上面的 00:03–00:06 对应源视频 01:03–01:06。详见[视频导出说明与样片验证](docs/video_exports.md)。
+
 ---
+
+## 视觉术语与证据
+
+只看到界面变小、周围卡片出现时，可以说「有后拉观感」。要判断机位是否后移，还需比较前后景。查看[画面对照、字体回退实测与纠错方法](docs/visual_terms.md)。桌面端与 CLI 共用这份词表，手动修改候选会保留到下次整理。
 
 ## 测试与验证
 

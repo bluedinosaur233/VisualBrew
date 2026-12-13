@@ -6,9 +6,25 @@ import type {
   SyncIndexResult,
 } from '@visualbrew/core';
 import type { SetupAgentResult } from './setup-agent.js';
+import { resolveVisualTerm, type VisualTerm } from '@visualbrew/core';
 
 export function printJson(data: unknown): void {
   process.stdout.write(JSON.stringify(data, null, 2) + '\n');
+}
+
+export function formatVisualTermsHuman(terms: readonly VisualTerm[]): string {
+  if (!terms.length) return '词表未收录，保留普通描述。';
+  return terms.map(entry => {
+    const comparisons = entry.compare.map(id => resolveVisualTerm(id)?.zh).join('、');
+    return [
+      `${entry.zh} · ${entry.en}  [${entry.id} · ${entry.kind === 'standard' ? '通行术语' : '描述性说法'}]`,
+      entry.explanation,
+      `常见说法  ${entry.aliases.join(' / ')}`,
+      `识别线索  ${entry.cues}`,
+      `对照  ${comparisons}`,
+      ...(entry.source ? [`出处  ${entry.source}`] : []),
+    ].join('\n');
+  }).join('\n\n');
 }
 
 export function formatCardRecordHuman(rec: CardRecord): string {
@@ -30,6 +46,12 @@ export function formatCardRecordHuman(rec: CardRecord): string {
   }
   if (fm.mood.length > 0) {
     lines.push(`Mood:         ${fm.mood.join(', ')}`);
+  }
+  if (fm.candidate_concepts.length) {
+    lines.push(`Candidates:   ${fm.candidate_concepts.join(', ')}`);
+  }
+  for (const review of fm.concept_reviews) {
+    lines.push(`User ${review.decision}: ${review.label}${review.id ? ' (' + review.id + ')' : ''}`);
   }
   if (fm.user_note) {
     lines.push(`User Note:    ${fm.user_note}`);
@@ -75,7 +97,8 @@ export function formatCardListHuman(cards: CardSummary[]): string {
         .map(([k, s]) => `${k}:${s}`)
         .join(', ');
       const pendingNote = mediaFlags ? `  (${mediaFlags})` : '';
-      return `[${c.status}] ${c.id}  (${c.type}${mode}${clip})  ${c.title}${tags}${pendingNote}`;
+      const match = c.concept_match ? `  [candidate: ${c.concept_match.label} · ${c.concept_match.id}]` : '';
+      return `[${c.status}] ${c.id}  (${c.type}${mode}${clip})  ${c.title}${tags}${match}${pendingNote}`;
     })
     .join('\n');
 }

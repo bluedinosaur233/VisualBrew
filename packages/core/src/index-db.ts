@@ -18,6 +18,7 @@ import type {
   VisualSource,
 } from './types.js';
 import { normalizeColorFamily } from './colors.js';
+import { resolveVisualTerm } from './visual-terms.js';
 import { parseCardMarkdown } from './card-markdown.js';
 import { getMediaStateSummary, readMediaJob } from './media-job.js';
 import {
@@ -612,7 +613,8 @@ export class IndexDatabase {
       .map((t) => t.trim().toLowerCase())
       .filter((t) => t.length > 0);
 
-    const scored: Array<{ row: CardDbRow; score: number }> = [];
+    const term = resolveVisualTerm(options.q ?? '');
+    const scored: Array<{ row: CardDbRow; score: number; conceptLabel?: string }> = [];
 
     for (const row of rows) {
       if (queryTokens.length === 0) {
@@ -625,7 +627,14 @@ export class IndexDatabase {
       const noteL = row.user_note.toLowerCase();
       const tagsL = row.tags_json.toLowerCase();
       const moodL = row.mood_json.toLowerCase();
-      const conceptsL = row.candidate_concepts_json.toLowerCase();
+      // Match a complete term before whitespace splitting (e.g. "Dolly Out").
+      // Substrings like "serif" inside "sans-serif" are not concept matches.
+      const conceptLabel = term
+        ? (JSON.parse(row.candidate_concepts_json) as string[]).find(
+            label => resolveVisualTerm(label)?.id === term.id
+          )
+        : undefined;
+      const conceptsL = term ? '' : row.candidate_concepts_json.toLowerCase();
       const recipeL = row.vibe_recipe.toLowerCase();
       const promptL = row.source_prompt.toLowerCase();
       const tsL = row.timestamps_text.toLowerCase();
@@ -644,7 +653,7 @@ export class IndexDatabase {
         if (plainL.includes(token)) tokenScore += 9;
         if (noteL.includes(token)) tokenScore += 8;
         if (moodL.includes(token)) tokenScore += 7;
-        if (conceptsL.includes(token)) tokenScore += 6;
+        if (conceptLabel || conceptsL.includes(token)) tokenScore += 6;
         if (recipeL.includes(token)) tokenScore += 6;
         if (promptL.includes(token)) tokenScore += 5;
         if (tsL.includes(token)) tokenScore += 4;
@@ -674,7 +683,7 @@ export class IndexDatabase {
       }
 
       if (allMatched) {
-        scored.push({ row, score: totalScore });
+        scored.push({ row, score: totalScore, conceptLabel });
       }
     }
 
@@ -689,7 +698,13 @@ export class IndexDatabase {
     const limit = options.limit && options.limit > 0 ? options.limit : scored.length;
     const sliced = scored.slice(offset, offset + limit);
 
-    return sliced.map(({ row, score }) => this.rowToSummary(row, score));
+    return sliced.map(({ row, score, conceptLabel }) => {
+      const summary = this.rowToSummary(row, score);
+      if (term && conceptLabel) {
+        summary.concept_match = { id: term.id, label: conceptLabel, status: 'candidate' };
+      }
+      return summary;
+    });
   }
 
   private rowToSummary(row: CardDbRow, score?: number): CardSummary {

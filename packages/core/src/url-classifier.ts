@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { CardType, SourcePlatform, VideoMode } from './types.js';
+import { VisualBrewError } from './types.js';
 
 const IMAGE_EXTENSIONS = new Set([
   '.png',
@@ -176,19 +177,11 @@ export function classifyInput(params: {
 
 export function parseTimeToSeconds(token: string): number | null {
   const trimmed = token.trim();
-  if (!trimmed) return null;
-  if (/^\d+(\.\d+)?$/.test(trimmed)) {
-    return Number.parseFloat(trimmed);
-  }
-  const parts = trimmed.split(':').map((p) => Number.parseFloat(p));
-  if (parts.some((n) => Number.isNaN(n) || n < 0)) return null;
-  if (parts.length === 2) {
-    return parts[0] * 60 + parts[1];
-  }
-  if (parts.length === 3) {
-    return parts[0] * 3600 + parts[1] * 60 + parts[2];
-  }
-  return null;
+  if (!/^\d+(?::\d{1,2}){0,2}(?:\.\d{1,6})?$/.test(trimmed)) return null;
+  const parts = trimmed.split(':').map(Number);
+  if (parts.slice(1).some((n) => n >= 60)) return null;
+  const seconds = parts.reduce((total, n) => total * 60 + n, 0);
+  return Number.isSafeInteger(Math.round(seconds * 1e6)) ? seconds : null;
 }
 
 export function formatSecondsAsTimestamp(totalSeconds: number): string {
@@ -200,6 +193,12 @@ export function formatSecondsAsTimestamp(totalSeconds: number): string {
   return h > 0 ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
 }
 
+export function formatMediaTime(seconds: number): string {
+  const micros = Math.round(seconds * 1e6);
+  const fraction = String(micros % 1e6).padStart(6, '0').replace(/0+$/, '');
+  return formatSecondsAsTimestamp(micros / 1e6) + (fraction ? '.' + fraction : '');
+}
+
 export interface ParsedClipRange {
   startSec: number;
   endSec: number;
@@ -209,19 +208,20 @@ export interface ParsedClipRange {
 export function parseClipRange(raw: string): ParsedClipRange {
   const parts = raw.split(/\s*[-~–—]\s*/);
   if (parts.length !== 2) {
-    throw new Error(`Invalid clip_range "${raw}". Expected format like "00:12-00:25".`);
+    throw new VisualBrewError('INVALID_CLIP_RANGE', `Invalid range "${raw}". Expected "00:12-00:25".`);
   }
   const startSec = parseTimeToSeconds(parts[0]);
   const endSec = parseTimeToSeconds(parts[1]);
   if (startSec === null || endSec === null || endSec <= startSec) {
-    throw new Error(
+    throw new VisualBrewError(
+      'INVALID_CLIP_RANGE',
       `Invalid clip_range "${raw}". Start must be less than end (e.g. "00:12-00:25").`
     );
   }
   return {
     startSec,
     endSec,
-    normalized: `${formatSecondsAsTimestamp(startSec)}-${formatSecondsAsTimestamp(endSec)}`,
+    normalized: `${formatMediaTime(startSec)}-${formatMediaTime(endSec)}`,
   };
 }
 

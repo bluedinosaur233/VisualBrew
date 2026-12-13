@@ -10,6 +10,8 @@ import {
   type VideoMode,
   type VisualSource,
   VisualBrewConflictError,
+  VISUAL_TERMS,
+  resolveVisualTerm,
   VisualBrewError,
   createVisualBrewCore,
   installPortableTools,
@@ -24,6 +26,7 @@ import {
   formatProcessMediaHuman,
   formatSetupAgentHuman,
   formatSyncHuman,
+  formatVisualTermsHuman,
   printJson,
 } from './format.js';
 import {
@@ -78,6 +81,7 @@ const VALUE_FLAGS = new Set([
   'offset',
   'step',
   'range',
+  'at',
   'fps',
   'max-frames',
   'out',
@@ -186,11 +190,14 @@ Commands:
   add <url|file|text>      Capture a reference (returns ID & media status immediately)
   inbox                    List cards with status=inbox for light organization
   get <id>                 Read full card, media paths, media state, and recipe_hash
+  terms [name or ID]       List or look up bilingual visual terms and comparison cues
   enrich <id>              Patch light-organization metadata (conflict-safe); a vibe recipe is optional
   update <id>              Update user fields (user_note, source_prompt, vibe_recipe, status, etc.)
+    --concepts "a,b"       Edit candidates. Added labels persist, removed ones are rejected.
   search                   Hybrid search across plain memory, tags, prompts, and colors
   process [id]             Run or resume pending/failed local media tasks
-  frames <id>              Extract high-density motion transition frames (--range 00:05-00:08 --fps 4)
+  frames <id>              Original-size PNG (--at 00:05.125) or JPG strip (--range 00:05-00:08 --fps 4)
+  clip <id>                Export MP4 with audio if present (--range 00:05-00:08). Times are card-local.
   reindex                  Rebuild SQLite index from plain-text card.md folders
   doctor                   Check ffmpeg / yt-dlp / library health (use --install for portable setup)
   setup-agent [target]     Manage SKILL.md: status | sync | antigravity | minimax | agents | codex | claude | generic | all
@@ -215,6 +222,18 @@ export async function runCli(argv: string[]): Promise<number> {
   const libraryOverride = getFlag(parsed, 'library');
 
   // Commands that do not require opening the library DB first
+  if (parsed.command === 'terms') {
+    const name = getFlag(parsed, 'q', 'query') ?? parsed.positionals.join(' ');
+    const term = resolveVisualTerm(name);
+    const terms = term ? [term] : name ? [] : VISUAL_TERMS;
+    if (asJson) {
+      printJson({ count: terms.length, terms });
+    } else {
+      process.stdout.write(formatVisualTermsHuman(terms) + '\n');
+    }
+    return 0;
+  }
+
   if (parsed.command === 'setup-agent') {
     if (parsed.booleans.has('print-agents-md')) {
       if (asJson) {
@@ -623,22 +642,48 @@ export async function runCli(argv: string[]): Promise<number> {
         return 0;
       }
 
+      case 'clip':
       case 'frames': {
         const cardId = parsed.positionals[0];
         const range = getFlag(parsed, 'range');
-        if (!cardId || !range) {
+        const at = getFlag(parsed, 'at');
+        const outPath = getFlag(parsed, 'out');
+        const stripOptions = parsed.flags.has('fps') || parsed.flags.has('max-frames');
+        if (parsed.command === 'clip') {
+          if (!cardId || !range || at !== undefined || stripOptions) {
+            throw new VisualBrewError('INVALID_ARGUMENT',
+              'Usage: vbrew clip <id> --range "00:05-00:08" [--out path.mp4]');
+          }
+          const clip = await core.extractVideoClip(cardId, { range, outPath });
+          if (asJson) printJson(clip);
+          else process.stdout.write(`Clip saved: ${clip.outputPath} (${clip.range}, ${clip.hasAudio ? 'with audio' : 'no audio'})\n`);
+          return 0;
+        }
+        if (!cardId || (!range && !at) || (at !== undefined && (range !== undefined || stripOptions))) {
           throw new VisualBrewError(
             'INVALID_ARGUMENT',
-            'Usage: vbrew frames <id> --range "00:05-00:08" [--fps 4] [--max-frames 16] [--out path.jpg]'
+            'Usage: vbrew frames <id> --at "00:05.125" [--out path.png] OR --range "00:05-00:08" [--fps 4] [--max-frames 16] [--out path.jpg]'
           );
+        }
+        if (at !== undefined) {
+          const frame = await core.extractVideoFrame(cardId, { at, outPath });
+          if (asJson) printJson(frame);
+          else process.stdout.write(`Frame saved: ${frame.outputPath} (${frame.width}x${frame.height} at ${frame.timestampSec}s)\n`);
+          return 0;
         }
         const fpsRaw = getFlag(parsed, 'fps');
         const maxRaw = getFlag(parsed, 'max-frames');
+        const fps = fpsRaw === undefined ? undefined : Number(fpsRaw);
+        const maxFrames = maxRaw === undefined ? undefined : Number(maxRaw);
+        if (!range || (fps !== undefined && (!Number.isFinite(fps) || fps <= 0)) ||
+            (maxFrames !== undefined && (!Number.isInteger(maxFrames) || maxFrames <= 0))) {
+          throw new VisualBrewError('INVALID_ARGUMENT', 'Expected a range, positive fps and integer frame limit.');
+        }
         const res = await core.extractMotionFrames(cardId, {
           range,
-          fps: fpsRaw ? Number.parseFloat(fpsRaw) : undefined,
-          maxFrames: maxRaw ? Number.parseInt(maxRaw, 10) : undefined,
-          outPath: getFlag(parsed, 'out'),
+          fps,
+          maxFrames,
+          outPath,
         });
         if (asJson) {
           printJson(res);

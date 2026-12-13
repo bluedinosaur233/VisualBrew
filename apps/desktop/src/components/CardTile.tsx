@@ -247,6 +247,11 @@ export const CardTile: React.FC<CardTileProps> = ({
           )}
         </div>
 
+        {card.concept_match && (
+          <p className="text-[11px] text-violet-700 dark:text-violet-300">
+            命中候选概念 · {card.concept_match.label}
+          </p>
+        )}
         {(card.plain_memory || card.user_note) && (
           <p className="text-[11px] text-zinc-500 dark:text-zinc-400 line-clamp-2 leading-relaxed">
             {card.plain_memory || card.user_note}

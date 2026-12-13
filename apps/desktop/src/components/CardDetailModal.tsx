@@ -978,7 +978,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
 
                     <div>
                       <div className="text-xs font-semibold text-zinc-500 dark:text-zinc-400 uppercase mb-2">
-                        提取字体族 ({webTokens.fonts.length})
+                        CSS 首选字体族（仅声明，未验证渲染）
                       </div>
                       <div className="flex flex-wrap gap-2">
                         {webTokens.fonts.length > 0 ? (
@@ -991,9 +991,16 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                             </span>
                           ))
                         ) : (
-                          <span className="text-xs text-zinc-500">系统默认字体</span>
+                          <span className="text-xs text-zinc-500">未提取到首选字体族</span>
                         )}
                       </div>
+                      {webTokens.font_samples?.map(sample => (
+                        <div key={sample.selector} className="mt-3 text-xs leading-relaxed break-words">
+                          <div>首个 {sample.selector} · CSS 候选顺序</div>
+                          <div className="font-mono text-zinc-500 dark:text-zinc-400">{sample.font_family}</div>
+                          <div>本次实际渲染 · {sample.rendered_fonts?.join('、') || '未验证'}</div>
+                        </div>
+                      ))}
                     </div>
                   </div>
                 ) : (
@@ -1156,10 +1163,17 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                   <input
                     value={conceptsText}
                     onChange={(e) => setConceptsText(e.target.value)}
-                    placeholder="镜头后拉, 变焦拉远"
+                    placeholder="后拉观感, 点阵背景"
                     className="w-full h-8 px-2.5 rounded-lg bg-zinc-50 dark:bg-[#161621] border border-zinc-200 dark:border-white/[0.08] focus:border-violet-500/50 text-xs text-zinc-900 dark:text-zinc-100 outline-none"
                   />
                 </div>
+              </div>
+
+              <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                手动添加的候选会保留，删除即驳回，重新添加可恢复。
+                {fm.concept_reviews.filter(r => r.decision === 'rejected').map(r => (
+                  <span key={r.id ?? r.label} className="ml-2">已驳回 · {r.label}</span>
+                ))}
               </div>
 
               {/* Dual-Tab Recipe Panel */}

@@ -23,8 +23,11 @@ Never mix them. Capturing, organizing, searching, and referencing never require 
 |---|---|
 | List items awaiting organization | `vbrew inbox --json` |
 | Read full card, paths, `recipe_hash`, per-step media time | `vbrew get <id> --json` |
+| Look up a visual term by ID, Chinese, English or alias | `vbrew terms "Dolly Out" --json` (omit the name for the full glossary) |
 | Fuzzy recall by plain memory, color, tag, type | `vbrew search --q "<keywords>" [--color <family>] [--type video\|web\|image\|prompt] [--visual-source diffusion\|code_art\|design_ui\|photo_real] [--tag <tag>] --json` |
 | Extract dense frames for a chosen range | `vbrew frames <id> --range "00:05-00:08" [--fps 4] [--max-frames 16] --json` |
+| Inspect one source-size PNG | `vbrew frames <id> --at "00:05.125" --json` |
+| Export a source-size MP4 with audio when available | `vbrew clip <id> --range "00:05-00:08" --json` |
 | Light organize (patch-only, conflict-safe) | `vbrew enrich <id> --title "..." --plain-memory "..." --tags "a,b" --concepts "x,y" --timestamps-file <path> --append-timestamps --elapsed-ms <ms> --expected-recipe-hash <hash> --json` |
 | Edit user-owned fields | `vbrew update <id> [--note "..."] [--status ...] --json` |
 | Quick capture URL, local file, or prompt text | `vbrew add "<url\|file\|text>" [--clip-range "00:12-00:25"] [--note "..."] --json` |
@@ -44,13 +47,22 @@ Never mix them. Capturing, organizing, searching, and referencing never require 
 
 Pick inputs by your real capability in this session, and say which one you used.
 
-- **Can read video (and audio)**: read `paths.original` — the whole file, or only the selected range / `clip_range`.
+- **Can read video (and audio)**: read `paths.original` or use `vbrew clip` to review a short action between storyboard tiles. Read the returned `outputPath`, check the actual `range` and `hasAudio`.
+- All export times are relative to the local original. For a card imported at `01:00-01:20`, use `--range 00:03-00:06` for source `01:03-01:06`. Never add the import offset to the command. Use `frames --at` to check fine detail.
 - **Can read images only**: read `paths.storyboard` for the overall arc, plus `vbrew frames <id> --range "<start>-<end>" --fps 4 --json` for the specific part you need.
 - **Web cards**: read `paths.original` (full-page screenshot) or `paths.cover`, plus `paths.webTokens` for measured hex colors and declared fonts.
 - **Image / prompt cards**: read `paths.original` (or `paths.cover`) and `card.source_prompt`.
 - **`paths.preview` is only the first ≤ 12 seconds and is muted.** Never use it to represent the whole video or its audio.
 - If local steps are `pending` or `failed`, run `vbrew process <id> --json` first; if they still fail, note the gap and work with what exists.
 - If you could not read the media, do not describe visuals. Say so.
+
+## Visual terms and evidence
+
+Use `vbrew terms --json` for the shared vocabulary. Match the user's words against `zh`, `en` and `aliases`. Use `id` to link back to a term. Check `cues` against the media before naming it. A `standard` entry has a definition source. A `descriptive` entry is everyday language. IDs in `compare` are alternatives to examine separately. A search `concept_match` is only a candidate. If the glossary or evidence is insufficient, use ordinary words. Never promote a coined name into the glossary.
+
+- **Motion** — If the UI shrinks and surrounding cards appear, say “后拉观感” (`camera.pull-back-look`). Without perspective evidence, stop there. With static near and far objects, faster shrinkage of the nearer object suggests 镜头后拉 (Dolly Out). Fixed viewpoint and a recorded decrease in focal length support 变焦拉远 (Zoom Out). Uniform shrinkage alone also fits flat scaling. Independent starts or scale ratios may suggest 分层缩放 (Layered scaling). A project file can verify layer transforms. Do not tag all alternatives.
+- **Type** — In a screenshot, locate multiple clear glyphs and describe their stroke ends. Give a class such as 无衬线体 (Sans-serif) as a judgment. Only suggest a candidate family with specific supporting evidence. Never infer an exact model from resemblance. In `paths.webTokens`, `fonts` summarizes CSS first choices and `font_samples[].font_family` gives the computed fallback order. Only report actual usage from a nonempty `rendered_fonts` or equivalent browser evidence. Cite the first matching selector and capture time. A missing sample, null result or downloaded font leaves usage unknown. Different glyphs can use different families.
+- **User decisions** — Read `card.frontmatter.concept_reviews`. Respect rejected IDs across aliases and preserve kept wording. Only for explicit user edits, fetch the latest card and use `vbrew update <id> --concepts "<complete remaining list>" --expected-revision <revision> --json`. Omissions reject existing candidates, and adding one back restores it. Keeping a label records a preference. It provides no technical proof. On conflict re-read and merge the user's edits.
 
 ## Workflow A: Light Organize (default for "整理 VisualBrew 收件箱" / "重整理卡片")
 
@@ -61,7 +73,7 @@ Pick inputs by your real capability in this session, and say which one you used.
    - `--plain-memory`: colloquial recall description matching how a human vaguely remembers it later.
    - `--tags`: a few searchable tags.
    - **Verifiable positions**: `--timestamps-file <path>` **together with `--append-timestamps`** (append-only; existing lines are never rewritten). Each line must point at something you actually saw, e.g. `- `00:16` 轨道收拢`. For web or image cards, name the visible region (e.g. "首屏 hero 区").
-   - `--concepts`: a few **candidate** concepts (e.g. `镜头后拉`). They stay candidates — do not present them as confirmed terms, and do not merge look-alike concepts.
+   - `--concepts`: a few **candidate** concepts from the shared glossary (e.g. `后拉观感`). Omit if unsupported. Keep plain observations in the memory and positions.
    - `--elapsed-ms`: your wall-clock time for this card.
    - Do **not** pass `--recipe` / `--recipe-file`. Do **not** pass `--timestamps` (it replaces the section).
 4. **Preserve everything else.** `enrich` never touches `user_note`, `source_prompt`, custom sections, or an existing `vibe_recipe`; you keep timestamps by only ever appending. Manual marks and corrections stay as they are.
@@ -80,15 +92,16 @@ Run this only when the user asks to learn a card. If the scope is not given, ask
 
 1. `vbrew get <id> --json`, then read the media for the chosen scope by capability (the whole `paths.original`, or only that range; image-only → `vbrew frames <id> --range "<start>-<end>"`).
 2. For each entry, in this order:
+   - **Position and evidence scope** — local time range or snapshot and region, inputs actually inspected, missing original, gaps between samples or unavailable audio.
    - **What is visible** — plain language, e.g. "界面先占满画面，随后变小，周围出现多个窗口".
-   - **What it may be called** — Chinese and English name, e.g. 镜头后拉 (Dolly Out) vs 变焦拉远 (Zoom Out).
+   - **What it may be called** — when supported, give the ID, Chinese and English names, term kind and definition source where available. Follow the evidence rules above.
    - **Basis and limits** — which visible cues support it, and what cannot be confirmed from the footage alone.
    - **Effect and fit** — why it works here, and when it would not.
    - **One editable creative sentence** the user can adapt for another project.
 3. Keep three layers apart:
    - **Verifiable facts**: timecodes, visible changes, CSS declarations, measured values. State the evidence scope (e.g. "only the storyboard, no audio").
    - **Professional judgment**: cues and alternative explanations. Without a basis, keep an ordinary description instead of naming a term.
-   - **Implementation suggestions**: never claim the original author used a specific plugin, software, or exact parameters.
+   - **Optional implementation suggestions** — label a possible recreation separately. Never invent a plugin, tool, parameter or font model used by the author.
 4. Do not overwrite `vibe_recipe`, `source_prompt`, `user_note`, or existing timestamps. An old recipe is not a teaching conclusion.
 5. Deliver the breakdown in the conversation. Write back only what the user wants to keep (positions via `--append-timestamps`, candidate concepts via `--concepts`).
 6. If the breakdown is not done, fails, or needs a retry, the card stays capturable, organizable, searchable, and referenceable.
@@ -99,9 +112,9 @@ When the user asks you to build a website, graphic, or video inspired by a saved
 
 1. `vbrew search --q "<keywords>" [--color <family>] [--visual-source ...] --json`, or `vbrew get <id> --json` when an ID is given.
 2. **Deliver the source first**, before any recipe:
-   - the selected original or clip: `paths.original` (for a clip card, `clip_range`), or the range the user picked;
+   - the selected original or clip: `paths.original` (already trimmed for a clip card), or `vbrew clip`'s `outputPath` for the selected range;
    - the user's own choices: `card.frontmatter.user_note`;
-   - measured data: `dominant_colors`, `duration_sec`, `webTokens` colors and fonts, existing timestamps.
+   - measured data: `dominant_colors`, `duration_sec`, `webTokens` colors, CSS choices and separately verified rendered families, existing timestamps.
 3. **Read by capability** (see "Reading Media"). Image-only: `paths.storyboard` plus `vbrew frames` on the chosen range. Never treat the muted 12-second `paths.preview` as the whole video.
 4. **Adapt, don't clone**: design around the target project's own story and content, and borrow only what you confirmed in the reference. The reference's own business widgets or plot beats are not a template. Attach an existing `vibe_recipe` only if the user wants it.
 5. If a needed asset is missing or unreadable, say what is missing instead of filling the gap.

@@ -1,4 +1,5 @@
 import YAML from 'yaml';
+import { applyConceptReviews, parseConceptReviews } from './visual-terms.js';
 import {
   ALL_COLOR_FAMILIES,
   type CardDocument,
@@ -37,6 +38,7 @@ const KNOWN_FRONTMATTER_KEYS = new Set([
   'tags',
   'mood',
   'candidate_concepts',
+  'concept_reviews',
   'user_note',
   'plain_memory',
   'organize_elapsed_ms',
@@ -335,6 +337,8 @@ export function parseCardMarkdown(rawMarkdown: string, fallbackId = ''): CardDoc
       ? null
       : Number(fmRaw.organize_elapsed_ms);
 
+  const reviews = parseConceptReviews(fmRaw.concept_reviews);
+  const candidates = asStringArray(fmRaw.candidate_concepts);
   const frontmatter: CardFrontmatter = {
     id: asString(fmRaw.id, fallbackId),
     title: asString(fmRaw.title, fallbackId || 'Untitled'),
@@ -353,7 +357,8 @@ export function parseCardMarkdown(rawMarkdown: string, fallbackId = ''): CardDoc
     color_families: colorFamilies,
     tags: asStringArray(fmRaw.tags),
     mood: asStringArray(fmRaw.mood),
-    candidate_concepts: asStringArray(fmRaw.candidate_concepts),
+    candidate_concepts: reviews.length ? applyConceptReviews(candidates, reviews) : candidates,
+    concept_reviews: reviews,
     user_note: asString(fmRaw.user_note, ''),
     plain_memory: asString(fmRaw.plain_memory, ''),
     organize_elapsed_ms:
@@ -410,6 +415,7 @@ export function serializeCardMarkdown(doc: CardDocument): string {
     tags: fm.tags,
     mood: fm.mood,
     candidate_concepts: fm.candidate_concepts,
+    ...(fm.concept_reviews.length ? { concept_reviews: fm.concept_reviews } : {}),
     user_note: fm.user_note,
     plain_memory: fm.plain_memory,
     organize_elapsed_ms: fm.organize_elapsed_ms,

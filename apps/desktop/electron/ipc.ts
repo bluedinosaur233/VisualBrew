@@ -39,6 +39,7 @@ When the user mentions VisualBrew, lightly organizing their visual inbox, recall
 - Inbox: \`vbrew inbox --json\`
 - Search: \`vbrew search --q "<keywords>" [--color <family>] --json\`
 - Read card + original file paths: \`vbrew get <id> --json\`
+- Check visual terms with \`vbrew terms --json\`. Respect \`concept_reviews\`, separate observations from judgments and optional suggestions, and treat comparison links as alternatives.
 - High-density frames for a range: \`vbrew frames <id> --range "00:05-00:08" --fps 4 --json\`
 - Light organize (patch-only with conflict guard, no recipe required): \`vbrew enrich <id> --title "..." --plain-memory "..." --tags "a,b" --concepts "x,y" --timestamps-file <file> --append-timestamps --elapsed-ms <ms> --expected-recipe-hash <hash> --json\`
 - Capture: \`vbrew add "<url|file|prompt>" [--clip-range "00:12-00:25"] --json\`

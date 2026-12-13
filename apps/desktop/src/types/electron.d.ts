@@ -62,6 +62,7 @@ export interface CardSummary {
   media_state: Record<MediaStepName, MediaStepStatus>;
   paths: CardMediaPaths;
   score?: number;
+  concept_match?: { id: string; label: string; status: 'candidate' };
 }
 
 export interface MediaStepRecord {
@@ -97,6 +98,11 @@ export interface WebTokens {
   background_colors: string[];
   text_colors: string[];
   fonts: string[];
+  font_samples?: Array<{
+    selector: string;
+    font_family: string;
+    rendered_fonts: string[] | null;
+  }>;
   viewport: { width: number; height: number };
   captured_at: string;
 }
@@ -122,6 +128,7 @@ export interface CardDetailRecord {
       tags: string[];
       mood: string[];
       candidate_concepts: string[];
+      concept_reviews: Array<{ id: string | null; label: string; decision: 'kept' | 'rejected' }>;
       user_note: string;
       plain_memory: string;
       organize_elapsed_ms: number | null;
