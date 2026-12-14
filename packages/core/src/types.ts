@@ -149,7 +149,7 @@ export type SegmentChange =
 
 export type SegmentMatch = (
   | VideoSegment
-  | (Omit<VideoSegment, 'id' | 'end_ms'> & { id: null; end_ms: number | null })
+  | (Omit<VideoSegment, 'id' | 'end_ms'> & { id: null; end_ms: number | null; code?: string })
 ) & { range: string; source_range: string | null };
 
 export interface CardDocument {

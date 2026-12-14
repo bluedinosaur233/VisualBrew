@@ -22,6 +22,7 @@ import { normalizeColorFamily } from './colors.js';
 import { resolveVisualTerm } from './visual-terms.js';
 import { parseCardMarkdown } from './card-markdown.js';
 import { videoPositions } from './segments.js';
+import { splitTimestampNotes } from './timestamps.js';
 import { getMediaStateSummary, readMediaJob } from './media-job.js';
 import {
   ensureLibraryStructure,
@@ -30,7 +31,7 @@ import {
   resolveCardMediaPaths,
 } from './paths.js';
 
-const SCHEMA_VERSION = '1';
+const SCHEMA_VERSION = '2';
 
 interface CardDbRow {
   id: string;
@@ -174,10 +175,9 @@ export class IndexDatabase {
         "ALTER TABLE cards ADD COLUMN candidate_concepts_json TEXT NOT NULL DEFAULT '[]';"
       );
     }
-    if (!cols.some(c => c.name === 'positions_json')) {
+    const hasPositions = cols.some(c => c.name === 'positions_json');
+    if (!hasPositions) {
       db.exec("ALTER TABLE cards ADD COLUMN positions_json TEXT NOT NULL DEFAULT '[]';");
-      // Pick up legacy timecodes on the next sync without rewriting card.md.
-      db.exec("UPDATE cards SET card_mtime_ms = 0 WHERE type = 'video'");
     }
     db.exec(
       'CREATE INDEX IF NOT EXISTS idx_cards_visual_source ON cards(visual_source);'
@@ -186,7 +186,11 @@ export class IndexDatabase {
     const row = db
       .prepare('SELECT value FROM meta WHERE key = ?')
       .get('schema_version') as { value: string } | undefined;
-    if (!row) {
+    // Refresh legacy timecodes and remove timed notes from card-wide text.
+    if (!hasPositions || row?.value === '1') {
+      db.exec("UPDATE cards SET card_mtime_ms = 0 WHERE type = 'video'");
+    }
+    if (!row || row.value === '1') {
       db.prepare('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)').run(
         'schema_version',
         SCHEMA_VERSION
@@ -219,6 +223,9 @@ export class IndexDatabase {
       .trim();
 
     const mediaSummary = getMediaStateSummary(mediaJob);
+    // Only untimed notes describe the whole card. Each timed line has its own
+    // search position, just like a saved segment.
+    const notes = fm.type === 'video' ? splitTimestampNotes(doc.timestamps) : null;
 
     db.exec('BEGIN IMMEDIATE');
     try {
@@ -265,8 +272,8 @@ export class IndexDatabase {
         fm.has_vibe_recipe ? 1 : 0,
         doc.source_prompt,
         doc.vibe_recipe,
-        doc.timestamps,
-        JSON.stringify(videoPositions(doc, mediaJob)),
+        notes?.untimed ?? doc.timestamps,
+        JSON.stringify(notes ? videoPositions(doc, mediaJob, notes.chips) : []),
         extraBody,
         doc.recipe_hash,
         cardMtimeMs,
@@ -637,7 +644,7 @@ export class IndexDatabase {
       const positions = (JSON.parse(row.positions_json) as SegmentMatch[]).map(segment => ({
         segment,
         tagged: tag && segment.tags.some(t => t.toLowerCase() === tag),
-        text: [segment.id, segment.note, segment.borrow, segment.avoid, ...segment.tags, segment.range]
+        text: [segment.id ?? segment.code, segment.note, segment.borrow, segment.avoid, ...segment.tags, segment.range]
           .join('\n').toLowerCase(),
       }));
 
