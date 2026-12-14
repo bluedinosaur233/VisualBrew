@@ -1,4 +1,9 @@
-import type { CardFrontmatter, ConceptReview } from './types.js';
+import type {
+  CardFrontmatter,
+  ConceptReview,
+  SegmentConceptRef,
+  SegmentMatch,
+} from './types.js';
 
 /** Curated vocabulary. IDs are persistent, even when display names change. */
 export interface VisualTerm {
@@ -114,16 +119,284 @@ function normalizeName(value: string): string {
   return value.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
+function normalizeLoose(value: string): string {
+  return value
+    .normalize('NFKC')
+    .trim()
+    .toLowerCase()
+    .replace(/[、，,。；;·/]+/g, ' ')
+    .replace(/\s+/g, ' ');
+}
+
 const byName = new Map<string, VisualTerm>();
 for (const term of VISUAL_TERMS) {
   for (const name of [term.id, term.zh, term.en, ...term.aliases]) {
     byName.set(normalizeName(name), term);
+    const loose = normalizeLoose(name);
+    if (!byName.has(loose)) {
+      byName.set(loose, term);
+    }
   }
 }
 
 /** Only explicit names are equivalent. Never expand through comparison links. */
 export function resolveVisualTerm(name: string): VisualTerm | undefined {
-  return byName.get(normalizeName(name));
+  return byName.get(normalizeName(name)) ?? byName.get(normalizeLoose(name));
+}
+
+export interface ExtractedVisualTerm {
+  term: VisualTerm;
+  matchedText: string;
+  start: number;
+  end: number;
+  matchBasis: 'explicit_term' | 'alias';
+}
+
+interface TermPatternEntry {
+  term: VisualTerm;
+  matchBasis: 'explicit_term' | 'alias';
+  length: number;
+  regex: RegExp;
+}
+
+function escapeRegex(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function buildTermPattern(rawName: string): RegExp {
+  const norm = normalizeName(rawName);
+  const isAscii = /^[\x20-\x7e]+$/.test(norm);
+  // Allow flexible whitespace / Chinese list punctuation inside multi-clause phrases.
+  const body = escapeRegex(norm)
+    .replace(/\\ /g, '[\\s、，,]+')
+    .replace(/[、，,]+/g, '[\\s、，,]*');
+  if (isAscii) {
+    return new RegExp(`(?<![a-z0-9_-])${body}(?![a-z0-9_-])`, 'gi');
+  }
+  return new RegExp(body, 'gi');
+}
+
+const TERM_PATTERNS: TermPatternEntry[] = [];
+{
+  const seen = new Set<string>();
+  const rawEntries: Array<{
+    term: VisualTerm;
+    name: string;
+    matchBasis: 'explicit_term' | 'alias';
+  }> = [];
+  for (const term of VISUAL_TERMS) {
+    for (const name of [term.id, term.zh, term.en]) {
+      rawEntries.push({ term, name, matchBasis: 'explicit_term' });
+    }
+    for (const alias of term.aliases) {
+      rawEntries.push({ term, name: alias, matchBasis: 'alias' });
+    }
+  }
+  rawEntries.sort((a, b) => normalizeName(b.name).length - normalizeName(a.name).length);
+  for (const entry of rawEntries) {
+    const key = `${entry.term.id}::${normalizeName(entry.name)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    TERM_PATTERNS.push({
+      term: entry.term,
+      matchBasis: entry.matchBasis,
+      length: normalizeName(entry.name).length,
+      regex: buildTermPattern(entry.name),
+    });
+  }
+}
+
+/**
+ * Extract curated visual terms from free text using longest-first non-overlapping
+ * matching with ASCII word boundaries (e.g. "Sans-serif" never triggers "Serif",
+ * and "无衬线体" never triggers "衬线体"). Never expands across `compare`.
+ */
+export function extractVisualTermsFromText(text: string): ExtractedVisualTerm[] {
+  if (!text || !text.trim()) return [];
+  const normalized = text.normalize('NFKC');
+  const occupied: Array<[number, number]> = [];
+  const hits: ExtractedVisualTerm[] = [];
+
+  const overlaps = (start: number, end: number) =>
+    occupied.some(([s, e]) => start < e && s < end);
+
+  for (const pattern of TERM_PATTERNS) {
+    pattern.regex.lastIndex = 0;
+    let m: RegExpExecArray | null;
+    while ((m = pattern.regex.exec(normalized)) !== null) {
+      const start = m.index;
+      const end = start + m[0].length;
+      if (overlaps(start, end)) continue;
+      occupied.push([start, end]);
+      hits.push({
+        term: pattern.term,
+        matchedText: m[0],
+        start,
+        end,
+        matchBasis: pattern.matchBasis,
+      });
+    }
+  }
+
+  hits.sort((a, b) => a.start - b.start);
+  return hits;
+}
+
+const NEGATION_PREFIX_RE = /(?:不是|并非|非|不要|别标成|不要误标成|没有|无|无法确认|排除|避免|not|no|without)\s*$/i;
+
+function isNegatedContext(text: string, matchStart: number): boolean {
+  const prefix = text.slice(Math.max(0, matchStart - 16), matchStart);
+  return NEGATION_PREFIX_RE.test(prefix);
+}
+
+interface DescriptiveCueRule {
+  termId: string;
+  patterns: RegExp[];
+}
+
+/**
+ * Plain-language cue rules strictly limited to `descriptive` vocabulary entries.
+ * Never auto-infers `standard` terms (like Dolly Out or Zoom Out) from loose text.
+ */
+const DESCRIPTIVE_CUE_RULES: DescriptiveCueRule[] = [
+  {
+    termId: 'camera.pull-back-look',
+    patterns: [
+      /(?:缩小|变小|缩成).{0,16}(?:周围|四周|两侧|周边).{0,12}(?:卡片|窗口|小窗|面板)/,
+      /(?:周围|四周|两侧|周边).{0,12}(?:卡片|窗口|小窗|面板).{0,16}(?:缩小|变小|拉远)/,
+    ],
+  },
+  {
+    termId: 'effect.layered-scaling',
+    patterns: [
+      /(?:独立|分别|各自|错峰|错开).{0,12}(?:缩放|变大|变小)/,
+      /(?:缩放|变大|变小).{0,12}(?:不同|独立|各自|错峰)/,
+    ],
+  },
+  {
+    termId: 'effect.afterimages',
+    patterns: [
+      /(?:一串|多份|几份|多层|分层).{0,10}(?:残影|重影|轮廓|拖影)/,
+      /(?:清晰|分层).{0,8}(?:重影|残影|重叠轮廓)/,
+    ],
+  },
+  {
+    termId: 'style.dot-grid',
+    patterns: [
+      /(?:等距|均匀|整齐).{0,10}(?:圆点|小点|点阵).{0,10}(?:背景|底纹|画布|网格)/,
+    ],
+  },
+];
+
+export function getRejectedConceptIds(reviews: readonly ConceptReview[]): Set<string> {
+  const out = new Set<string>();
+  for (const r of reviews) {
+    if (r.decision !== 'rejected') continue;
+    const id = r.id ?? resolveVisualTerm(r.label)?.id;
+    if (id) out.add(id);
+  }
+  return out;
+}
+
+export function getKeptConceptIds(reviews: readonly ConceptReview[]): Set<string> {
+  const out = new Set<string>();
+  for (const r of reviews) {
+    if (r.decision !== 'kept') continue;
+    const id = r.id ?? resolveVisualTerm(r.label)?.id;
+    if (id) out.add(id);
+  }
+  return out;
+}
+
+/**
+ * Reverse-lookup curated visual concepts belonging to a video segment (for #21 / #22).
+ * Inspects segment `tags`, `note`, and `borrow` (never `avoid`), ignores negated mentions,
+ * and excludes any concept rejected in `conceptReviews`.
+ */
+export function resolveSegmentConcepts(
+  segment: Pick<SegmentMatch, 'note' | 'borrow' | 'avoid' | 'tags'>,
+  options: { conceptReviews?: readonly ConceptReview[] } = {}
+): SegmentConceptRef[] {
+  const rejected = getRejectedConceptIds(options.conceptReviews ?? []);
+  const kept = getKeptConceptIds(options.conceptReviews ?? []);
+  const byId = new Map<string, SegmentConceptRef>();
+
+  const register = (
+    term: VisualTerm,
+    matchBasis: SegmentConceptRef['match_basis'],
+    matchedIn: SegmentConceptRef['matched_in'],
+    matchedText: string
+  ) => {
+    if (rejected.has(term.id)) return;
+    if (byId.has(term.id)) return;
+    byId.set(term.id, {
+      id: term.id,
+      zh: term.zh,
+      en: term.en,
+      kind: term.kind,
+      status: 'candidate',
+      match_basis: matchBasis,
+      matched_in: matchedIn,
+      matched_text: matchedText,
+      user_kept: kept.has(term.id),
+    });
+  };
+
+  // 1. Explicit segment tags (highest confidence within the segment)
+  for (const rawTag of segment.tags ?? []) {
+    const direct = resolveVisualTerm(rawTag);
+    if (direct) {
+      const basis =
+        normalizeName(rawTag) === normalizeName(direct.id) ||
+        normalizeName(rawTag) === normalizeName(direct.zh) ||
+        normalizeName(rawTag) === normalizeName(direct.en)
+          ? 'explicit_term'
+          : 'alias';
+      register(direct, basis, 'tag', rawTag);
+      continue;
+    }
+    for (const hit of extractVisualTermsFromText(rawTag)) {
+      if (!isNegatedContext(rawTag.normalize('NFKC'), hit.start)) {
+        register(hit.term, hit.matchBasis, 'tag', hit.matchedText);
+      }
+    }
+  }
+
+  // 2. Explicit terms/aliases in segment note and borrow (skipping negated mentions)
+  for (const [field, text] of [
+    ['note', segment.note ?? ''],
+    ['borrow', segment.borrow ?? ''],
+  ] as const) {
+    if (!text.trim()) continue;
+    const norm = text.normalize('NFKC');
+    for (const hit of extractVisualTermsFromText(norm)) {
+      if (isNegatedContext(norm, hit.start)) continue;
+      register(hit.term, hit.matchBasis, field, hit.matchedText);
+    }
+  }
+
+  // 3. Descriptive-only plain cues when not already matched
+  for (const [field, text] of [
+    ['note', segment.note ?? ''],
+    ['borrow', segment.borrow ?? ''],
+  ] as const) {
+    if (!text.trim()) continue;
+    for (const rule of DESCRIPTIVE_CUE_RULES) {
+      if (byId.has(rule.termId) || rejected.has(rule.termId)) continue;
+      for (const re of rule.patterns) {
+        const m = re.exec(text);
+        if (!m) continue;
+        if (isNegatedContext(text, m.index)) continue;
+        const term = resolveVisualTerm(rule.termId);
+        if (term) {
+          register(term, 'plain_cue', field, m[0]);
+          break;
+        }
+      }
+    }
+  }
+
+  return [...byId.values()];
 }
 
 function conceptKey(label: string): string {

@@ -259,13 +259,45 @@ export const CardTile: React.FC<CardTileProps> = ({
               {[s.note, s.borrow && '借鉴 ' + s.borrow, s.avoid && '避免 ' + s.avoid,
                 ...s.tags.map(tag => '#' + tag)].filter(Boolean).join(' · ')}
             </span>
+            {s.concepts && s.concepts.length > 0 && (
+              <span className="mt-1 flex flex-wrap gap-1">
+                {s.concepts.map((c) => (
+                  <span
+                    key={c.id}
+                    className="px-1.5 py-0.5 rounded bg-violet-500/15 text-[10px] text-violet-700 dark:text-violet-200"
+                  >
+                    {c.zh} ({c.kind === 'standard' ? '术语' : '观感'})
+                  </span>
+                ))}
+              </span>
+            )}
           </button>
         ))}
-        {card.concept_match && (
+        {card.match_reasons && card.match_reasons.some((r) => r.field !== 'segment') ? (
+          <div className="space-y-0.5">
+            {card.match_reasons
+              .filter((r) => r.field !== 'segment')
+              .slice(0, 2)
+              .map((reason, idx) => (
+                <p
+                  key={`${reason.field}-${idx}`}
+                  className={`text-[11px] leading-snug line-clamp-1 ${
+                    reason.field === 'concept'
+                      ? 'text-violet-700 dark:text-violet-300 font-medium'
+                      : 'text-emerald-700 dark:text-emerald-300/90'
+                  }`}
+                  title={reason.snippet ? `${reason.label}：${reason.snippet}` : reason.label}
+                >
+                  命中 · {reason.label}
+                  {reason.snippet && reason.field === 'user_note' ? `「${reason.snippet}」` : ''}
+                </p>
+              ))}
+          </div>
+        ) : card.concept_match ? (
           <p className="text-[11px] text-violet-700 dark:text-violet-300">
             命中候选概念 · {card.concept_match.label}
           </p>
-        )}
+        ) : null}
         {(card.plain_memory || card.user_note) && (
           <p className="text-[11px] text-zinc-500 dark:text-zinc-400 line-clamp-2 leading-relaxed">
             {card.plain_memory || card.user_note}

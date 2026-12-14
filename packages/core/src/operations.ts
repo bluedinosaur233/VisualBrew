@@ -23,7 +23,11 @@ import {
   VisualBrewNotFoundError,
 } from './types.js';
 import { deriveColorFamilies, normalizeDominantColors } from './colors.js';
-import { applyConceptReviews, editConcepts } from './visual-terms.js';
+import {
+  applyConceptReviews,
+  editConcepts,
+  resolveSegmentConcepts,
+} from './visual-terms.js';
 import { changeSegments, findSegment, segmentTimes } from './segments.js';
 import {
   appendTimestampLines,
@@ -357,9 +361,29 @@ export class VisualBrewCore {
   resolveSegment(cardId: string, segmentId: string) {
     const { card, media_job, paths } = this.get(cardId);
     const segment = findSegment(card, segmentId);
+    const concepts = resolveSegmentConcepts(segment, {
+      conceptReviews: card.frontmatter.concept_reviews,
+    });
     return {
-      title: card.frontmatter.title, original: paths.original,
-      segment: { ...segment, ...segmentTimes(segment.start_ms, segment.end_ms, media_job) },
+      title: card.frontmatter.title,
+      original: paths.original,
+      segment: {
+        ...segment,
+        ...segmentTimes(segment.start_ms, segment.end_ms, media_job),
+        ...(concepts.length > 0 ? { concepts } : {}),
+      },
+      concepts,
+    };
+  }
+
+  getSegmentConcepts(cardId: string, segmentId: string) {
+    const resolved = this.resolveSegment(cardId, segmentId);
+    return {
+      card_id: cardId,
+      segment_id: segmentId,
+      range: resolved.segment.range,
+      source_range: resolved.segment.source_range,
+      concepts: resolved.concepts,
     };
   }
 

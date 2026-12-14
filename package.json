@@ -20,6 +20,7 @@
     "test:core": "npm run test -w @visualbrew/core",
     "test:cli": "npm run test -w @visualbrew/cli",
     "test:e2e": "node tests/e2e-acceptance.mjs",
+    "eval:search": "node benchmarks/search/run-eval.mjs",
     "dev:desktop": "npm run dev -w @visualbrew/desktop",
     "typecheck": "npm run typecheck -w @visualbrew/core && npm run typecheck -w @visualbrew/cli && npm run typecheck -w @visualbrew/desktop"
   },

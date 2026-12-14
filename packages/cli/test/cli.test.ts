@@ -445,3 +445,99 @@ test('CLI setup-agent sync restores an outdated install to the canonical SKILL.m
     fs.rmSync(fakeHome, { recursive: true, force: true });
   }
 });
+
+test('CLI search matches core ranking parity, prints match reasons, and resolves segment concepts', async () => {
+  const lib = fs.mkdtempSync(path.join(os.tmpdir(), 'vbrew-cli-search-'));
+  try {
+    const { createVisualBrewCore } = await import('@visualbrew/core');
+    const core = createVisualBrewCore({ libraryPath: lib });
+    try {
+      const a = await core.add({ type: 'video', title: '发布片 A' });
+      const idA = a.card.frontmatter.id;
+      await core.update(idA, { duration_sec: 45 });
+      await core.enrich(idA, {
+        title: '暗黑紫光产品发布片',
+        plain_memory: '黑底紫光，最后界面缩小、周围出现很多小窗口',
+        tags: ['发布片', '暗黑紫光'],
+        candidate_concepts: ['后拉观感'],
+        dominant_colors: ['#0A0A0F', '#7C3AED'],
+      });
+      const segA = (
+        await core.changeSegment(idA, {
+          action: 'add',
+          draft: {
+            start_ms: 37000,
+            end_ms: 42000,
+            note: '界面缩小，周围出现一堆卡片，呈后拉观感',
+            borrow: '单功能到全貌的节奏',
+            avoid: '不要误标成镜头后拉',
+            tags: ['后拉观感'],
+          },
+        })
+      ).card.segments[0];
+
+      const b = await core.add({ type: 'video', title: '硬件 3D 短片' });
+      const idB = b.card.frontmatter.id;
+      await core.update(idB, { duration_sec: 30 });
+      await core.enrich(idB, {
+        plain_memory: '虚拟相机后移，近远景透视变化',
+        candidate_concepts: ['镜头后拉'],
+        dominant_colors: ['#111827', '#38BDF8'],
+      });
+
+      const coreOrder = core.search({ q: '最后镜头拉远看到一堆卡片', sort: 'relevance' }).map((c) => c.id);
+      const cliSearchJson = runVbrew([
+        'search',
+        '--q',
+        '最后镜头拉远看到一堆卡片',
+        '--sort',
+        'relevance',
+        '--library',
+        lib,
+        '--json',
+      ]);
+      assert.equal(cliSearchJson.status, 0, cliSearchJson.stderr);
+      const parsed = JSON.parse(cliSearchJson.stdout);
+      assert.deepEqual(
+        parsed.items.map((c: { id: string }) => c.id),
+        coreOrder
+      );
+      assert.equal(parsed.items[0].id, idA);
+      assert.equal(parsed.items[0].segment_matches[0].id, segA.id);
+      assert.ok(Array.isArray(parsed.items[0].match_reasons) && parsed.items[0].match_reasons.length > 0);
+
+      // Human output shows match reasons and segment range
+      const cliSearchHuman = runVbrew([
+        'search',
+        '--q',
+        'Dolly Out',
+        '--library',
+        lib,
+      ]);
+      assert.equal(cliSearchHuman.status, 0, cliSearchHuman.stderr);
+      assert.match(cliSearchHuman.stdout, /命中:.*镜头后拉/);
+      assert.doesNotMatch(cliSearchHuman.stdout, new RegExp(idA));
+
+      // `vbrew get <id> --segment <seg-id> --json` returns reverse-resolved concepts
+      const segGet = runVbrew([
+        'get',
+        idA,
+        '--segment',
+        segA.id,
+        '--library',
+        lib,
+        '--json',
+      ]);
+      assert.equal(segGet.status, 0, segGet.stderr);
+      const segGetJson = JSON.parse(segGet.stdout);
+      assert.deepEqual(
+        segGetJson.concepts.map((c: { id: string }) => c.id),
+        ['camera.pull-back-look']
+      );
+    } finally {
+      core.close();
+    }
+  } finally {
+    fs.rmSync(lib, { recursive: true, force: true });
+  }
+});
