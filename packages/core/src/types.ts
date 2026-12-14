@@ -127,11 +127,37 @@ export interface CustomMarkdownSection {
   content: string;
 }
 
+/** Half-open interval on the local original, including for imported clips. */
+export interface SegmentDraft {
+  start_ms: number;
+  end_ms: number;
+  note?: string;
+  borrow?: string;
+  avoid?: string;
+  tags?: string[];
+}
+
+export interface VideoSegment extends Required<SegmentDraft> {
+  id: string;
+  card_id: string;
+}
+
+export type SegmentChange =
+  | { action: 'add'; draft: SegmentDraft }
+  | { action: 'edit'; expected: VideoSegment; draft: SegmentDraft }
+  | { action: 'delete'; expected: VideoSegment };
+
+export type SegmentMatch = (
+  | VideoSegment
+  | (Omit<VideoSegment, 'id' | 'end_ms'> & { id: null; end_ms: number | null })
+) & { range: string; source_range: string | null };
+
 export interface CardDocument {
   frontmatter: CardFrontmatter;
   source_prompt: string;
   vibe_recipe: string;
   timestamps: string;
+  segments: VideoSegment[];
   custom_sections: CustomMarkdownSection[];
   recipe_hash: string;
   content_hash: string;
@@ -185,6 +211,7 @@ export interface CardSummary {
   paths: CardMediaPaths;
   score?: number;
   concept_match?: { id: string; label: string; status: 'candidate' };
+  segment_matches?: SegmentMatch[];
 }
 
 export interface WebTokens {

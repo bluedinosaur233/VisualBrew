@@ -3,10 +3,11 @@ import type {
   CardSummary,
   DoctorReport,
   ProcessMediaResult,
+  SegmentMatch,
   SyncIndexResult,
 } from '@visualbrew/core';
 import type { SetupAgentResult } from './setup-agent.js';
-import { resolveVisualTerm, type VisualTerm } from '@visualbrew/core';
+import { resolveVisualTerm, segmentTimes, type VisualTerm } from '@visualbrew/core';
 
 export function printJson(data: unknown): void {
   process.stdout.write(JSON.stringify(data, null, 2) + '\n');
@@ -25,6 +26,15 @@ export function formatVisualTermsHuman(terms: readonly VisualTerm[]): string {
       ...(entry.source ? [`出处  ${entry.source}`] : []),
     ].join('\n');
   }).join('\n\n');
+}
+
+export function formatSegment(s: SegmentMatch): string {
+  return [
+    s.range, s.id ?? '时间笔记', s.note,
+    s.borrow && '借鉴 ' + s.borrow, s.avoid && '避免 ' + s.avoid,
+    ...s.tags.map(t => '#' + t),
+    s.source_range && s.source_range !== s.range && '源时间 ' + s.source_range,
+  ].filter(Boolean).join(' · ');
 }
 
 export function formatCardRecordHuman(rec: CardRecord): string {
@@ -80,6 +90,9 @@ export function formatCardRecordHuman(rec: CardRecord): string {
   if (rec.card.timestamps) {
     lines.push('', '--- Timestamps ---', rec.card.timestamps);
   }
+  for (const s of rec.card.segments) {
+    lines.push(formatSegment({ ...s, ...segmentTimes(s.start_ms, s.end_ms, rec.media_job) }));
+  }
   return lines.join('\n');
 }
 
@@ -98,7 +111,10 @@ export function formatCardListHuman(cards: CardSummary[]): string {
         .join(', ');
       const pendingNote = mediaFlags ? `  (${mediaFlags})` : '';
       const match = c.concept_match ? `  [candidate: ${c.concept_match.label} · ${c.concept_match.id}]` : '';
-      return `[${c.status}] ${c.id}  (${c.type}${mode}${clip})  ${c.title}${tags}${match}${pendingNote}`;
+      return [
+        `[${c.status}] ${c.id}  (${c.type}${mode}${clip})  ${c.title}${tags}${match}${pendingNote}`,
+        ...(c.segment_matches ?? []).map(s => '  ' + formatSegment(s)),
+      ].join('\n');
     })
     .join('\n');
 }

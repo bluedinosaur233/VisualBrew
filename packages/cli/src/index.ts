@@ -24,6 +24,7 @@ import {
   formatCardRecordHuman,
   formatDoctorHuman,
   formatProcessMediaHuman,
+  formatSegment,
   formatSetupAgentHuman,
   formatSyncHuman,
   formatVisualTermsHuman,
@@ -81,6 +82,7 @@ const VALUE_FLAGS = new Set([
   'offset',
   'step',
   'range',
+  'segment',
   'at',
   'fps',
   'max-frames',
@@ -189,15 +191,16 @@ Usage:
 Commands:
   add <url|file|text>      Capture a reference (returns ID & media status immediately)
   inbox                    List cards with status=inbox for light organization
-  get <id>                 Read full card, media paths, media state, and recipe_hash
+  get <id>                 Read a card or resolve a saved mark with --segment <segment-id>
   terms [name or ID]       List or look up bilingual visual terms and comparison cues
   enrich <id>              Patch light-organization metadata (conflict-safe); a vibe recipe is optional
   update <id>              Update user fields (user_note, source_prompt, vibe_recipe, status, etc.)
     --concepts "a,b"       Edit candidates. Added labels persist, removed ones are rejected.
-  search                   Hybrid search across plain memory, tags, prompts, and colors
+  search                   Search cards, segment notes, intentions, tags and timestamps
   process [id]             Run or resume pending/failed local media tasks
   frames <id>              Original-size PNG (--at 00:05.125) or JPG strip (--range 00:05-00:08 --fps 4)
   clip <id>                Export MP4 with audio if present (--range 00:05-00:08). Times are card-local.
+                           Both clip and frames accept --segment <segment-id> in place of --range.
   reindex                  Rebuild SQLite index from plain-text card.md folders
   doctor                   Check ffmpeg / yt-dlp / library health (use --install for portable setup)
   setup-agent [target]     Manage SKILL.md: status | sync | antigravity | minimax | agents | codex | claude | generic | all
@@ -453,6 +456,15 @@ export async function runCli(argv: string[]): Promise<number> {
         if (!cardId) {
           throw new VisualBrewError('INVALID_ARGUMENT', 'Usage: vbrew get <id>');
         }
+        const segmentId = getFlag(parsed, 'segment');
+        if (segmentId !== undefined || parsed.booleans.has('segment')) {
+          if (!segmentId) throw new VisualBrewError('INVALID_ARGUMENT', 'Expected a segment ID.');
+          const ref = core.resolveSegment(cardId, segmentId);
+          if (asJson) printJson(ref);
+          else process.stdout.write([cardId, ref.title, formatSegment(ref.segment),
+            ref.original ?? '原件缺失'].join('\n') + '\n');
+          return 0;
+        }
         const record = core.get(cardId);
         if (asJson) {
           printJson(record);
@@ -645,7 +657,12 @@ export async function runCli(argv: string[]): Promise<number> {
       case 'clip':
       case 'frames': {
         const cardId = parsed.positionals[0];
-        const range = getFlag(parsed, 'range');
+        const segmentId = getFlag(parsed, 'segment');
+        if (parsed.booleans.has('segment') || (segmentId !== undefined &&
+            (!segmentId || !cardId || parsed.flags.has('range') || parsed.flags.has('at')))) {
+          throw new VisualBrewError('INVALID_ARGUMENT', 'Use --segment <segment-id> alone for the time selection.');
+        }
+        const range = segmentId ? core.resolveSegment(cardId, segmentId).segment.range : getFlag(parsed, 'range');
         const at = getFlag(parsed, 'at');
         const outPath = getFlag(parsed, 'out');
         const stripOptions = parsed.flags.has('fps') || parsed.flags.has('max-frames');

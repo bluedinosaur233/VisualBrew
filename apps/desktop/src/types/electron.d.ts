@@ -1,3 +1,5 @@
+import type { SegmentChange, SegmentMatch, VideoSegment, VisualBrewCore } from '@visualbrew/core';
+
 export type CardType = 'video' | 'web' | 'image' | 'prompt';
 export type VisualSource = 'diffusion' | 'code_art' | 'design_ui' | 'photo_real' | null;
 export type VideoMode = 'full' | 'clip' | null;
@@ -63,6 +65,7 @@ export interface CardSummary {
   paths: CardMediaPaths;
   score?: number;
   concept_match?: { id: string; label: string; status: 'candidate' };
+  segment_matches?: SegmentMatch[];
 }
 
 export interface MediaStepRecord {
@@ -138,6 +141,7 @@ export interface CardDetailRecord {
     source_prompt: string;
     vibe_recipe: string;
     timestamps: string;
+    segments: VideoSegment[];
     custom_sections: Array<{ heading: string; content: string }>;
     recipe_hash: string;
   };
@@ -238,6 +242,8 @@ export interface ShortcutUpdateResult {
 export interface VisualBrewBridge {
   searchCards: (options?: Record<string, unknown>) => Promise<CardSummary[]>;
   getCard: (cardId: string) => Promise<CardDetailRecord>;
+  changeSegment: (cardId: string, change: SegmentChange, duration?: number) => Promise<CardDetailRecord>;
+  resolveSegment: (cardId: string, segmentId: string) => Promise<ReturnType<VisualBrewCore['resolveSegment']>>;
   addCard: (input: Record<string, unknown>) => Promise<CardDetailRecord>;
   addCardFromBuffer: (payload: {
     bytes: Uint8Array;

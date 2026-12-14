@@ -1,4 +1,5 @@
 import React from 'react';
+import type { SegmentMatch } from '@visualbrew/core';
 import {
   AlertCircle,
   Film,
@@ -19,7 +20,7 @@ import {
 
 interface CardTileProps {
   card: CardSummary;
-  onSelect: (card: CardSummary) => void;
+  onSelect: (card: CardSummary, segment?: SegmentMatch) => void;
   onRetryMedia: (cardId: string) => void;
 }
 
@@ -50,7 +51,7 @@ export const CardTile: React.FC<CardTileProps> = ({
 
   return (
     <div
-      onClick={() => onSelect(card)}
+      onClick={() => onSelect(card, card.segment_matches?.[0])}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       className="break-inside-avoid mb-4 group relative rounded-xl overflow-hidden bg-white dark:bg-[#12121A] border border-zinc-200/85 dark:border-white/[0.07] hover:border-violet-400/70 dark:hover:border-violet-500/45 shadow-sm hover:shadow-lg hover:shadow-zinc-900/10 dark:hover:shadow-black/40 transition-all duration-200 cursor-pointer"
@@ -247,6 +248,19 @@ export const CardTile: React.FC<CardTileProps> = ({
           )}
         </div>
 
+        {card.segment_matches?.map((s, index) => (
+          <button
+            key={s.id ?? index}
+            onClick={e => { e.stopPropagation(); onSelect(card, s); }}
+            className="block w-full text-left rounded-md p-2 bg-violet-500/10 hover:bg-violet-500/20 text-violet-800 dark:text-violet-200 text-xs cursor-pointer"
+          >
+            <span className="font-mono">{s.range}</span> · {s.id ? '收藏片段' : '时间笔记'}
+            <span className="block break-words mt-1">
+              {[s.note, s.borrow && '借鉴 ' + s.borrow, s.avoid && '避免 ' + s.avoid,
+                ...s.tags.map(tag => '#' + tag)].filter(Boolean).join(' · ')}
+            </span>
+          </button>
+        ))}
         {card.concept_match && (
           <p className="text-[11px] text-violet-700 dark:text-violet-300">
             命中候选概念 · {card.concept_match.label}

@@ -1,4 +1,5 @@
 import YAML from 'yaml';
+import { isVideoSegment } from './segments.js';
 import { applyConceptReviews, parseConceptReviews } from './visual-terms.js';
 import {
   ALL_COLOR_FAMILIES,
@@ -18,6 +19,7 @@ import { formatIsoLocalNow, sha256Hex } from './fs-utils.js';
 export const HEADING_SOURCE_PROMPT = '原作者提示词 (Source Prompt)';
 export const HEADING_VIBE_RECIPE = 'AI 风格配方 (Vibe Recipe / DESIGN.md)';
 export const HEADING_TIMESTAMPS = '亮点时间点与笔记 (Timestamps)';
+const HEADING_SEGMENT = '收藏片段 (Video Segment)';
 
 const KNOWN_FRONTMATTER_KEYS = new Set([
   'id',
@@ -374,12 +376,29 @@ export function parseCardMarkdown(rawMarkdown: string, fallbackId = ''): CardDoc
       : {}),
   };
 
+  // One standalone block per user mark. Unknown or damaged blocks remain
+  // ordinary Markdown, independent of the free-text Timestamps section.
+  const segments: CardDocument['segments'] = [];
+  const custom_sections = sections.custom_sections.filter(section => {
+    if (section.heading !== HEADING_SEGMENT) return true;
+    const block = section.content.match(/^```yaml\n([\s\S]+)\n```$/);
+    if (!block) return true;
+    try {
+      const value = YAML.parse(block[1]);
+      if (!isVideoSegment(value, frontmatter.id) || segments.some(s => s.id === value.id)) return true;
+      segments.push(value);
+      return false;
+    } catch {
+      return true;
+    }
+  });
   return {
     frontmatter,
     source_prompt: sections.source_prompt,
     vibe_recipe: sections.vibe_recipe,
     timestamps: sections.timestamps,
-    custom_sections: sections.custom_sections,
+    segments,
+    custom_sections,
     recipe_hash: computeRecipeHash(sections.vibe_recipe),
     content_hash: sha256Hex(normalized).slice(0, 16),
   };
@@ -443,6 +462,13 @@ export function serializeCardMarkdown(doc: CardDocument): string {
   const preamble = doc.custom_sections.find((s) => s.heading === '__preamble__');
   if (preamble && preamble.content.trim().length > 0) {
     parts.push(preamble.content.trim());
+  }
+
+  // Put independent marks before free-form fields. An unfinished code fence in
+  // a legacy note or generated recipe must not swallow subsequent marks.
+  for (const segment of doc.segments) {
+    const data = YAML.stringify(segment, { lineWidth: 0, blockQuote: false });
+    parts.push('## ' + HEADING_SEGMENT + '\n```yaml\n' + data + '```');
   }
 
   parts.push(

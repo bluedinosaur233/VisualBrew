@@ -25,6 +25,7 @@ Never mix them. Capturing, organizing, searching, and referencing never require 
 | Read full card, paths, `recipe_hash`, per-step media time | `vbrew get <id> --json` |
 | Look up a visual term by ID, Chinese, English or alias | `vbrew terms "Dolly Out" --json` (omit the name for the full glossary) |
 | Fuzzy recall by plain memory, color, tag, type | `vbrew search --q "<keywords>" [--color <family>] [--type video\|web\|image\|prompt] [--visual-source diffusion\|code_art\|design_ui\|photo_real] [--tag <tag>] --json` |
+| Resolve a saved video mark | `vbrew get <card-id> --segment <segment-id> --json` |
 | Extract dense frames for a chosen range | `vbrew frames <id> --range "00:05-00:08" [--fps 4] [--max-frames 16] --json` |
 | Inspect one source-size PNG | `vbrew frames <id> --at "00:05.125" --json` |
 | Export a source-size MP4 with audio when available | `vbrew clip <id> --range "00:05-00:08" --json` |
@@ -111,6 +112,9 @@ Run this only when the user asks to learn a card. If the scope is not given, ask
 When the user asks you to build a website, graphic, or video inspired by a saved card:
 
 1. `vbrew search --q "<keywords>" [--color <family>] [--visual-source ...] --json`, or `vbrew get <id> --json` when an ID is given.
+   - For video results, check `items[].segment_matches`. Use the user's `note`, `borrow` and `avoid` for the selected moment. Keep model suggestions separate from `card.segments`.
+   - Resolve saved IDs with `vbrew get <card-id> --segment <segment-id> --json`. Read `original` and `segment.range`. Use `--segment <segment-id>` with `vbrew frames` or `vbrew clip` for on-demand sampling. The local file already includes any import trim. Use `source_range` only for locating the moment in the source.
+   - Report `SEGMENT_NOT_FOUND` as a stale reference and leave the case intact. A legacy timestamp has `id: null`. Use `--at` for a single point or `--range` for an interval.
 2. **Deliver the source first**, before any recipe:
    - the selected original or clip: `paths.original` (already trimmed for a clip card), or `vbrew clip`'s `outputPath` for the selected range;
    - the user's own choices: `card.frontmatter.user_note`;

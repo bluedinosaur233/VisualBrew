@@ -1,4 +1,7 @@
 import React from 'react';
+import type { SegmentMatch } from '@visualbrew/core';
+import { parseTimestampChips } from '@visualbrew/core/timestamps';
+import { SegmentPanel, useSegmentPlayback } from './SegmentPanel';
 import {
   AlertTriangle,
   BookOpen,
@@ -38,6 +41,7 @@ import {
 
 interface CardDetailModalProps {
   cardId: string;
+  initialSegment?: SegmentMatch;
   onClose: () => void;
   onChanged: () => void;
   onToast: (msg: string) => void;
@@ -133,49 +137,6 @@ function parseConflictError(err: unknown): {
 
 type VisualTab = 'player' | 'storyboard' | 'web_cover' | 'web_full' | 'web_tokens';
 
-interface TimestampChip {
-  code: string;
-  seconds: number;
-  note: string;
-}
-
-const TIMECODE_PATTERN = /(\d{1,3}):([0-5]\d)(?::([0-5]\d))?(?:\.(\d{1,3}))?/g;
-
-/** 把 timestamps 文本按行解析为可点击的时间码芯片（每行取第一个 MM:SS(.ms) / HH:MM:SS(.ms)） */
-function parseTimestampChips(raw: string): TimestampChip[] {
-  const chips: TimestampChip[] = [];
-  for (const line of raw.split(/\r?\n/)) {
-    TIMECODE_PATTERN.lastIndex = 0;
-    let match: RegExpExecArray | null;
-    while ((match = TIMECODE_PATTERN.exec(line)) !== null) {
-      const before = line[match.index - 1];
-      const after = line[match.index + match[0].length];
-      // 跳过嵌在更长数字串里的片段（如 1920:1080）
-      if ((before && /[\d:]/.test(before)) || (after && /[\d:]/.test(after))) {
-        continue;
-      }
-      const hasHours = match[3] !== undefined;
-      const hours = hasHours ? Number(match[1]) : 0;
-      const minutes = Number(hasHours ? match[2] : match[1]);
-      const seconds = Number(hasHours ? match[3] : match[2]);
-      const fraction = match[4] ? Number(`0.${match[4]}`) : 0;
-      const beforeText = line.slice(0, match.index).replace(/`+\s*$/, '');
-      const afterText = line.slice(match.index + match[0].length).replace(/^\s*`+/, '');
-      const note = `${beforeText} ${afterText}`
-        .replace(/^\s*(?:[-*+•]|\d+[.)、])\s*/, '')
-        .replace(/^[\s:：\-–—·|>]+/, '')
-        .trim();
-      chips.push({
-        code: match[0],
-        seconds: hours * 3600 + minutes * 60 + seconds + fraction,
-        note,
-      });
-      break;
-    }
-  }
-  return chips;
-}
-
 function visualTabClass(active: boolean): string {
   return `px-2.5 py-1 rounded-md text-xs flex items-center gap-1.5 cursor-pointer transition-colors ${
     active
@@ -186,6 +147,7 @@ function visualTabClass(active: boolean): string {
 
 export const CardDetailModal: React.FC<CardDetailModalProps> = ({
   cardId,
+  initialSegment,
   onClose,
   onChanged,
   onToast,
@@ -218,6 +180,9 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
 
   const [copiedId, setCopiedId] = React.useState<string | null>(null);
   const videoRef = React.useRef<HTMLVideoElement | null>(null);
+  const playback = useSegmentPlayback(
+    videoRef, record, !loading && visualTab === 'player', initialSegment, onToast
+  );
 
   const applyFullRecord = React.useCallback((rec: CardDetailRecord) => {
     const fm = rec.card.frontmatter;
@@ -540,46 +505,6 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
 
   const timestampChips = React.useMemo(() => parseTimestampChips(timestamps), [timestamps]);
 
-  // 播放器尚未挂载（例如正停在分镜 Tab）时先记下目标秒数，切回播放器后再定位
-  const pendingSeekRef = React.useRef<number | null>(null);
-
-  const seekVideo = React.useCallback((video: HTMLVideoElement, seconds: number) => {
-    const apply = () => {
-      const max = Number.isFinite(video.duration) ? video.duration : seconds;
-      video.currentTime = Math.max(0, Math.min(seconds, max));
-    };
-    if (video.readyState >= 1) {
-      apply();
-    } else {
-      video.addEventListener('loadedmetadata', apply, { once: true });
-    }
-  }, []);
-
-  const handleJumpToTimestamp = (chip: TimestampChip) => {
-    if (!record?.paths.original && !record?.paths.preview) {
-      onToast('视频文件尚未下载完成，暂时无法跳转');
-      return;
-    }
-    const video = videoRef.current;
-    if (video) {
-      seekVideo(video, chip.seconds);
-      onToast(`已跳转到 ${chip.code}`);
-    } else {
-      pendingSeekRef.current = chip.seconds;
-      setVisualTab('player');
-      onToast(`已切回播放器并跳转到 ${chip.code}`);
-    }
-  };
-
-  React.useEffect(() => {
-    if (visualTab !== 'player') return;
-    const pending = pendingSeekRef.current;
-    const video = videoRef.current;
-    if (pending === null || !video) return;
-    pendingSeekRef.current = null;
-    seekVideo(video, pending);
-  }, [visualTab, seekVideo]);
-
   const handleRetryMedia = async (step?: MediaStepName) => {
     setProcessing(true);
     try {
@@ -791,9 +716,9 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
         )}
 
         {/* Two-Column Body: Left Visual | Right Recipe */}
-        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12">
+        <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-12">
           {/* LEFT COLUMN: Visual Body */}
-          <div className="lg:col-span-7 border-r border-zinc-200/80 dark:border-white/[0.06] flex flex-col min-h-0 bg-zinc-100/70 dark:bg-[#0A0A0F]">
+          <div className="md:col-span-7 border-r border-zinc-200/80 dark:border-white/[0.06] flex flex-col min-h-0 bg-zinc-100/70 dark:bg-[#0A0A0F]">
             {/* Visual Sub-Toolbar */}
             <div className="px-4 py-2.5 border-b border-zinc-200/70 dark:border-white/[0.05] flex items-center justify-between gap-2 bg-white/70 dark:bg-transparent">
               <div className="flex items-center gap-1.5">
@@ -807,7 +732,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                       视频播放
                     </button>
                     <button
-                      onClick={() => setVisualTab('storyboard')}
+                      onClick={() => { playback.select(null); setVisualTab('storyboard'); }}
                       className={visualTabClass(visualTab === 'storyboard')}
                     >
                       <LayoutGrid className="w-3 h-3" />
@@ -1036,6 +961,16 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
               )}
             </div>
 
+            {fm.type === 'video' && (
+              <div hidden={visualTab !== 'player'} className="shrink-0">
+                <SegmentPanel record={record} videoRef={videoRef} playback={playback}
+                  onToast={onToast} onSaved={updated => {
+                    setRecord(updated);
+                    onChanged();
+                  }} />
+              </div>
+            )}
+
             {/* Failed Media Step Diagnostic Banner */}
             {activeSteps.some(([, s]) => s.status === 'failed' && s.error) && (
               <div className="px-4 py-2.5 border-t border-rose-200 dark:border-rose-500/25 bg-rose-50 dark:bg-rose-950/35 text-xs text-rose-800 dark:text-rose-200 space-y-1">
@@ -1094,7 +1029,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
           </div>
 
           {/* RIGHT COLUMN: Recipe, Palette, Metadata */}
-          <div className="lg:col-span-5 flex flex-col min-h-0 bg-white dark:bg-[#101017]">
+          <div className="md:col-span-5 flex flex-col min-h-0 bg-white dark:bg-[#101017]">
             <div className="flex-1 overflow-y-auto p-4 space-y-4">
               {/* Dominant Palette */}
               {fm.dominant_colors.length > 0 && (
@@ -1259,7 +1194,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                       {timestampChips.map((chip, idx) => (
                         <button
                           key={`${chip.code}-${idx}`}
-                          onClick={() => handleJumpToTimestamp(chip)}
+                          onClick={() => { setVisualTab('player'); playback.select(chip); }}
                           title={`点击跳转到 ${chip.code}`}
                           className="w-full text-left flex items-start gap-2 px-2 py-1.5 rounded-lg bg-zinc-50 hover:bg-violet-50 dark:bg-white/[0.03] dark:hover:bg-violet-500/15 border border-zinc-200 dark:border-white/[0.07] hover:border-violet-500/35 transition-colors cursor-pointer"
                         >

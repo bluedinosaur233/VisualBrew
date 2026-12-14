@@ -6,7 +6,7 @@ import { CardTile } from './CardTile';
 interface GalleryGridProps {
   cards: CardSummary[];
   loading: boolean;
-  onSelectCard: (card: CardSummary) => void;
+  onSelectCard: React.ComponentProps<typeof CardTile>['onSelect'];
   onRetryMedia: (cardId: string) => void;
   onOpenCapture: () => void;
   onDropFiles: (files: File[]) => void;

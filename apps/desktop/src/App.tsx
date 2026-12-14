@@ -1,4 +1,5 @@
 import React from 'react';
+import type { SegmentMatch } from '@visualbrew/core';
 import type {
   CardSummary,
   ColorFamily,
@@ -64,6 +65,7 @@ const MainGalleryApp: React.FC = () => {
   const [sort, setSort] = React.useState<SortMode>('relevance');
 
   const [selectedCardId, setSelectedCardId] = React.useState<string | null>(null);
+  const [selectedSegment, setSelectedSegment] = React.useState<SegmentMatch>();
   const [captureOpen, setCaptureOpen] = React.useState(false);
   const [settingsOpen, setSettingsOpen] = React.useState(false);
   const [isProcessingMedia, setIsProcessingMedia] = React.useState(false);
@@ -255,7 +257,7 @@ const MainGalleryApp: React.FC = () => {
         <GalleryGrid
           cards={cards}
           loading={loading}
-          onSelectCard={(card) => setSelectedCardId(card.id)}
+          onSelectCard={(card, segment) => { setSelectedCardId(card.id); setSelectedSegment(segment); }}
           onRetryMedia={(id) => void handleResumeMedia(id)}
           onOpenCapture={() => setCaptureOpen(true)}
           onDropFiles={(files) => void handleDropFiles(files)}
@@ -266,6 +268,7 @@ const MainGalleryApp: React.FC = () => {
       {selectedCardId && (
         <CardDetailModal
           cardId={selectedCardId}
+          initialSegment={selectedSegment}
           onClose={() => setSelectedCardId(null)}
           onChanged={() => void refreshCardsAndStats()}
           onToast={showToast}

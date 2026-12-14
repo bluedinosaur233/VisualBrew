@@ -8,6 +8,7 @@ import {
   type EnrichOptions,
   type ProcessMediaOptions,
   type SearchOptions,
+  type SegmentChange,
   type UpdateCardPatch,
   type UpdateOptions,
   type VisualBrewCore,
@@ -339,6 +340,14 @@ export function registerIpcHandlers(ctx: DesktopIpcContext): void {
     }
     return { ...rec, web_tokens_data: webTokensData };
   });
+
+  ipcMain.handle('segments:change', async (_e, cardId: string, change: SegmentChange, duration?: number) => {
+    const record = await ctx.getCore().changeSegment(cardId, change, duration);
+    ctx.notifyLibraryChanged('segment-changed');
+    return record;
+  });
+  ipcMain.handle('segments:resolve', (_e, cardId: string, segmentId: string) =>
+    ctx.getCore().resolveSegment(cardId, segmentId));
 
   ipcMain.handle('cards:add', async (_e, input: AddCardInput) => {
     const record = await ctx.getCore().add({ ...input, processMediaNow: false });
