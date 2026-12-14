@@ -3,6 +3,10 @@ import { contextBridge, ipcRenderer } from 'electron';
 const api = {
   searchCards: (options?: unknown) => ipcRenderer.invoke('cards:search', options),
   getCard: (cardId: string) => ipcRenderer.invoke('cards:get', cardId),
+  changeSegment: (cardId: string, change: unknown, duration?: number) =>
+    ipcRenderer.invoke('segments:change', cardId, change, duration),
+  resolveSegment: (cardId: string, segmentId: string) =>
+    ipcRenderer.invoke('segments:resolve', cardId, segmentId),
   addCard: (input: unknown) => ipcRenderer.invoke('cards:add', input),
   addCardFromBuffer: (payload: {
     bytes: Uint8Array;

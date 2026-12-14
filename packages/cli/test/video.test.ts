@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolveToolBinary } from '@visualbrew/core';
+import { createVisualBrewCore, resolveToolBinary } from '@visualbrew/core';
 
 const cli = fileURLToPath(new URL('../../dist/index.js', import.meta.url));
 
@@ -84,6 +84,29 @@ test('video CLI uses the local original, exports sound and recovers a two-frame 
   assert.equal(audio.codec_type, 'audio');
   assert.ok(isRed(clip.outputPath, '0.2'));
   assert.ok(!isRed(clip.outputPath, '0.4'));
+
+  const core = createVisualBrewCore({ libraryPath: lib });
+  try {
+    const mark = (await core.changeSegment(id, { action: 'add', draft: {
+      start_ms: 3000, end_ms: 6000, note: '红色闪帧', borrow: '短促节奏', avoid: '频闪', tags: [],
+    } })).card.segments[0];
+    run(['reindex']);
+    const [hit] = run(['search', '--q', '短促节奏']).items;
+    assert.equal(hit.id, id);
+    assert.equal(hit.segment_matches[0].id, mark.id);
+    assert.equal(hit.segment_matches[0].range, '00:03-00:06');
+    const ref = ['--segment', mark.id];
+    assert.equal(run(['get', id, ...ref]).segment.source_range, '01:03-01:06');
+    assert.equal(run(['clip', id, ...ref]).sourceStartSec, 63);
+    assert.equal(run(['frames', id, ...ref]).range, '00:03-00:06');
+    run(['clip', id, ...ref, '--range', '1-2'], 'INVALID_ARGUMENT');
+    await core.changeSegment(id, { action: 'delete', expected: mark });
+    run(['get', id, ...ref], 'SEGMENT_NOT_FOUND');
+    run(['clip', id, ...ref], 'SEGMENT_NOT_FOUND');
+    assert.deepEqual(fs.readFileSync(original), before);
+  } finally {
+    core.close();
+  }
 
   const silent = path.join(lib, 'silent.mp4');
   execFileSync(ffmpeg, ['-v', 'error', '-i', source, '-t', '2', '-an', '-c:v', 'copy', silent]);

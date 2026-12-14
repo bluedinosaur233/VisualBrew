@@ -11,6 +11,7 @@ import type {
   MediaStepName,
   MediaStepStatus,
   SearchOptions,
+  SegmentMatch,
   SourcePlatform,
   SyncIndexOptions,
   SyncIndexResult,
@@ -20,6 +21,8 @@ import type {
 import { normalizeColorFamily } from './colors.js';
 import { resolveVisualTerm } from './visual-terms.js';
 import { parseCardMarkdown } from './card-markdown.js';
+import { videoPositions } from './segments.js';
+import { splitTimestampNotes } from './timestamps.js';
 import { getMediaStateSummary, readMediaJob } from './media-job.js';
 import {
   ensureLibraryStructure,
@@ -28,7 +31,7 @@ import {
   resolveCardMediaPaths,
 } from './paths.js';
 
-const SCHEMA_VERSION = '1';
+const SCHEMA_VERSION = '2';
 
 interface CardDbRow {
   id: string;
@@ -56,6 +59,7 @@ interface CardDbRow {
   source_prompt: string;
   vibe_recipe: string;
   timestamps_text: string;
+  positions_json: string;
   extra_body: string;
   recipe_hash: string;
   card_mtime_ms: number;
@@ -129,6 +133,7 @@ export class IndexDatabase {
         source_prompt TEXT NOT NULL,
         vibe_recipe TEXT NOT NULL,
         timestamps_text TEXT NOT NULL,
+        positions_json TEXT NOT NULL DEFAULT '[]',
         extra_body TEXT NOT NULL,
         recipe_hash TEXT NOT NULL,
         card_mtime_ms REAL NOT NULL,
@@ -170,6 +175,10 @@ export class IndexDatabase {
         "ALTER TABLE cards ADD COLUMN candidate_concepts_json TEXT NOT NULL DEFAULT '[]';"
       );
     }
+    const hasPositions = cols.some(c => c.name === 'positions_json');
+    if (!hasPositions) {
+      db.exec("ALTER TABLE cards ADD COLUMN positions_json TEXT NOT NULL DEFAULT '[]';");
+    }
     db.exec(
       'CREATE INDEX IF NOT EXISTS idx_cards_visual_source ON cards(visual_source);'
     );
@@ -177,7 +186,11 @@ export class IndexDatabase {
     const row = db
       .prepare('SELECT value FROM meta WHERE key = ?')
       .get('schema_version') as { value: string } | undefined;
-    if (!row) {
+    // Refresh legacy timecodes and remove timed notes from card-wide text.
+    if (!hasPositions || row?.value === '1') {
+      db.exec("UPDATE cards SET card_mtime_ms = 0 WHERE type = 'video'");
+    }
+    if (!row || row.value === '1') {
       db.prepare('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)').run(
         'schema_version',
         SCHEMA_VERSION
@@ -210,6 +223,9 @@ export class IndexDatabase {
       .trim();
 
     const mediaSummary = getMediaStateSummary(mediaJob);
+    // Only untimed notes describe the whole card. Each timed line has its own
+    // search position, just like a saved segment.
+    const notes = fm.type === 'video' ? splitTimestampNotes(doc.timestamps) : null;
 
     db.exec('BEGIN IMMEDIATE');
     try {
@@ -219,7 +235,7 @@ export class IndexDatabase {
           created_at, updated_at, revision, duration_sec,
           dominant_colors_json, color_families_json, tags_json, mood_json, candidate_concepts_json,
           user_note, plain_memory, has_source_prompt, has_vibe_recipe,
-          source_prompt, vibe_recipe, timestamps_text, extra_body,
+          source_prompt, vibe_recipe, timestamps_text, positions_json, extra_body,
           recipe_hash, card_mtime_ms, card_content_hash,
           media_summary_json, media_job_mtime_ms
         ) VALUES (
@@ -227,7 +243,7 @@ export class IndexDatabase {
           ?, ?, ?, ?,
           ?, ?, ?, ?, ?,
           ?, ?, ?, ?,
-          ?, ?, ?, ?,
+          ?, ?, ?, ?, ?,
           ?, ?, ?,
           ?, ?
         )
@@ -256,7 +272,8 @@ export class IndexDatabase {
         fm.has_vibe_recipe ? 1 : 0,
         doc.source_prompt,
         doc.vibe_recipe,
-        doc.timestamps,
+        notes?.untimed ?? doc.timestamps,
+        JSON.stringify(notes ? videoPositions(doc, mediaJob, notes.chips) : []),
         extraBody,
         doc.recipe_hash,
         cardMtimeMs,
@@ -269,7 +286,7 @@ export class IndexDatabase {
       const insertTag = db.prepare(
         'INSERT OR IGNORE INTO card_tags (card_id, tag, tag_lower) VALUES (?, ?, ?)'
       );
-      for (const tag of fm.tags) {
+      for (const tag of [...fm.tags, ...doc.segments.flatMap(s => s.tags)]) {
         const cleaned = tag.trim();
         if (cleaned) {
           insertTag.run(fm.id, cleaned, cleaned.toLowerCase());
@@ -576,11 +593,10 @@ export class IndexDatabase {
       }
     }
     if (options.tag) {
-      const tagLower = options.tag.trim().toLowerCase();
       whereClauses.push(
         'EXISTS (SELECT 1 FROM card_tags ct WHERE ct.card_id = c.id AND ct.tag_lower = ?)'
       );
-      params.push(tagLower);
+      params.push(options.tag.trim().toLowerCase());
     }
 
     const whereSql =
@@ -614,13 +630,23 @@ export class IndexDatabase {
       .filter((t) => t.length > 0);
 
     const term = resolveVisualTerm(options.q ?? '');
-    const scored: Array<{ row: CardDbRow; score: number; conceptLabel?: string }> = [];
+    const scored: Array<{
+      row: CardDbRow; score: number; conceptLabel?: string; matches?: SegmentMatch[];
+    }> = [];
 
     for (const row of rows) {
-      if (queryTokens.length === 0) {
+      if (queryTokens.length === 0 && !options.tag) {
         scored.push({ row, score: 1 });
         continue;
       }
+      const tag = options.tag?.trim().toLowerCase();
+      const cardTagged = tag && (JSON.parse(row.tags_json) as string[]).some(t => t.toLowerCase() === tag);
+      const positions = (JSON.parse(row.positions_json) as SegmentMatch[]).map(segment => ({
+        segment,
+        tagged: tag && segment.tags.some(t => t.toLowerCase() === tag),
+        text: [segment.id ?? segment.code, segment.note, segment.borrow, segment.avoid, ...segment.tags, segment.range]
+          .join('\n').toLowerCase(),
+      }));
 
       const titleL = row.title.toLowerCase();
       const plainL = row.plain_memory.toLowerCase();
@@ -644,7 +670,7 @@ export class IndexDatabase {
       const colorFamilies = JSON.parse(row.color_families_json) as ColorFamily[];
 
       let totalScore = 0;
-      let allMatched = true;
+      const required: string[] = [];
 
       for (const token of queryTokens) {
         let tokenScore = 0;
@@ -675,15 +701,19 @@ export class IndexDatabase {
           }
         }
 
-        if (tokenScore === 0) {
-          allMatched = false;
-          break;
-        }
+        if (tokenScore === 0) required.push(token);
         totalScore += tokenScore;
       }
 
-      if (allMatched) {
-        scored.push({ row, score: totalScore, conceptLabel });
+      // Card context may satisfy some tokens. The rest must occur together
+      // on one mark, never across two unrelated moments in a long video.
+      const matches = positions.filter(({ text, tagged }) =>
+        (!tag || cardTagged || tagged) && required.every(token => text.includes(token)) &&
+        (tagged || queryTokens.some(token => text.includes(token)))
+      ).map(p => p.segment);
+      if (matches.length || (!required.length && (!tag || cardTagged))) {
+        const bonus = matches.length ? 10 * Math.max(1, required.length) : 0;
+        scored.push({ row, score: totalScore + bonus, conceptLabel, matches });
       }
     }
 
@@ -698,8 +728,9 @@ export class IndexDatabase {
     const limit = options.limit && options.limit > 0 ? options.limit : scored.length;
     const sliced = scored.slice(offset, offset + limit);
 
-    return sliced.map(({ row, score, conceptLabel }) => {
+    return sliced.map(({ row, score, conceptLabel, matches }) => {
       const summary = this.rowToSummary(row, score);
+      if (matches?.length) summary.segment_matches = matches;
       if (term && conceptLabel) {
         summary.concept_match = { id: term.id, label: conceptLabel, status: 'candidate' };
       }

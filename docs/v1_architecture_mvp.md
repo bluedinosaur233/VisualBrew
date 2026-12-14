@@ -202,6 +202,7 @@ sequenceDiagram
 | `vbrew add <url\|file>` | `core.add`：持久化卡片与媒体参数，立刻返回 ID 与各媒体步骤状态（桌面关闭时网页卡返回 `web_capture: "pending_desktop"`），按需启动本地可执行的媒体任务 | 人 / Agent 随手收 |
 | `vbrew inbox [--json]` | `core.search({ status: 'inbox' })`：列出待整理卡片、视觉文件路径、媒体完成态及 `recipe_hash` | Agent 批处理整理 |
 | `vbrew get <id> [--json]` | `core.get`：获取单张卡片全文、媒体状态、所有媒体绝对路径及 `recipe_hash` | Agent 深度阅读参考 |
+| `vbrew get <id> --segment <segment-id>` | `core.resolveSegment` 读取[收藏片段](video_segments.md)的本地区间、源时间和个人取舍 | `frames` 和 `clip` 也支持按片段 ID 取样 |
 | `vbrew enrich <id> ...` | `core.enrich`：仅以补丁方式更新指定元数据与风格配方，走跨进程锁与冲突保护，状态置为 `ready` | Agent 写回分析结果 |
 | `vbrew search [--q] [--type] [--color] [--tag]` | `core.search`：跨大白话、标签、提示词、颜色混合检索 | Agent 模糊召回 |
 | `vbrew terms [名称或 ID]` | `resolveVisualTerm` 解析词表中的名称与别名，`compare` 单列近似概念 | 查询中英文术语、识别依据与出处 |

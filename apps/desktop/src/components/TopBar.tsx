@@ -41,7 +41,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           type="text"
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
-          placeholder="搜索标题、大白话记忆、标签、提示词... (按 / 聚焦)"
+          placeholder="搜索标题、片段备注、记忆、标签、提示词… (按 / 聚焦)"
           className="w-full h-9 pl-9 pr-8 rounded-lg bg-zinc-100/90 dark:bg-[#14141C] border border-zinc-200/90 dark:border-white/[0.08] focus:border-violet-500/60 focus:ring-2 focus:ring-violet-500/20 outline-none text-[13px] text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 transition-all"
         />
         {query && (

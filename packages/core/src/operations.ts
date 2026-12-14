@@ -11,6 +11,7 @@ import {
   type ProcessMediaOptions,
   type ProcessMediaResult,
   type SearchOptions,
+  type SegmentChange,
   type SyncIndexOptions,
   type SyncIndexResult,
   type UpdateCardPatch,
@@ -23,6 +24,7 @@ import {
 } from './types.js';
 import { deriveColorFamilies, normalizeDominantColors } from './colors.js';
 import { applyConceptReviews, editConcepts } from './visual-terms.js';
+import { changeSegments, findSegment, segmentTimes } from './segments.js';
 import {
   appendTimestampLines,
   computeRecipeHash,
@@ -72,6 +74,7 @@ import {
   exportVideoClip,
   exportVideoFrame,
   generateMotionStrip,
+  probeVideoDuration,
 } from './media/video.js';
 import type { DoctorReport } from './types.js';
 
@@ -306,6 +309,7 @@ export class VisualBrewCore {
       source_prompt: sourcePrompt,
       vibe_recipe: vibeRecipe,
       timestamps,
+      segments: [],
       custom_sections: [],
       recipe_hash: computeRecipeHash(vibeRecipe),
       content_hash: '',
@@ -348,6 +352,33 @@ export class VisualBrewCore {
 
   search(options: SearchOptions = {}): CardSummary[] {
     return this.indexDb.search(options);
+  }
+
+  resolveSegment(cardId: string, segmentId: string) {
+    const { card, media_job, paths } = this.get(cardId);
+    const segment = findSegment(card, segmentId);
+    return {
+      title: card.frontmatter.title, original: paths.original,
+      segment: { ...segment, ...segmentTimes(segment.start_ms, segment.end_ms, media_job) },
+    };
+  }
+
+  async changeSegment(cardId: string, change: SegmentChange, playerDuration?: number): Promise<CardRecord> {
+    return withCardLock(this.libraryPath, cardId, async () => {
+      const { doc, mediaJob } = this.readCardFromDisk(cardId);
+      let duration = doc.frontmatter.duration_sec;
+      if (change.action !== 'delete') {
+        const { original } = resolveCardMediaPaths(this.libraryPath, cardId);
+        if (original && playerDuration && Number.isFinite(playerDuration)) {
+          duration = Math.min(duration ?? Infinity, playerDuration);
+        }
+        if (original && duration === null) duration = await probeVideoDuration(original);
+      }
+      doc.segments = changeSegments(doc, change, duration);
+      doc.frontmatter.revision++;
+      doc.frontmatter.updated_at = formatIsoLocalNow();
+      return this.persistCardAndIndex(doc, mediaJob);
+    });
   }
 
   async enrich(
