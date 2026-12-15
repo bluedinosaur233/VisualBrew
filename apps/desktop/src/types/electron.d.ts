@@ -1,4 +1,4 @@
-import type { SegmentChange, SegmentMatch, VideoSegment, VisualBrewCore } from '@visualbrew/core';
+import type { SearchMatchReason, SegmentChange, SegmentMatch, VideoSegment, VisualBrewCore } from '@visualbrew/core';
 
 export type CardType = 'video' | 'web' | 'image' | 'prompt';
 export type VisualSource = 'diffusion' | 'code_art' | 'design_ui' | 'photo_real' | null;
@@ -65,6 +65,7 @@ export interface CardSummary {
   paths: CardMediaPaths;
   score?: number;
   concept_match?: { id: string; label: string; status: 'candidate' };
+  match_reasons?: SearchMatchReason[];
   segment_matches?: SegmentMatch[];
 }
 

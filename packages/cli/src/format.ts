@@ -29,10 +29,14 @@ export function formatVisualTermsHuman(terms: readonly VisualTerm[]): string {
 }
 
 export function formatSegment(s: SegmentMatch): string {
+  const concepts = s.concepts?.length
+    ? '概念 ' + s.concepts.map((c) => `${c.zh}(${c.id})`).join('/')
+    : '';
   return [
     s.range, s.id ?? '时间笔记', s.note,
     s.borrow && '借鉴 ' + s.borrow, s.avoid && '避免 ' + s.avoid,
     ...s.tags.map(t => '#' + t),
+    concepts,
     s.source_range && s.source_range !== s.range && '源时间 ' + s.source_range,
   ].filter(Boolean).join(' · ');
 }
@@ -111,8 +115,16 @@ export function formatCardListHuman(cards: CardSummary[]): string {
         .join(', ');
       const pendingNote = mediaFlags ? `  (${mediaFlags})` : '';
       const match = c.concept_match ? `  [candidate: ${c.concept_match.label} · ${c.concept_match.id}]` : '';
+      const nonSegReasons = (c.match_reasons ?? []).filter((r) => r.field !== 'segment');
+      const reasonLine = nonSegReasons.length > 0
+        ? '  命中: ' + nonSegReasons
+            .slice(0, 3)
+            .map((r) => (r.snippet ? `${r.label}「${r.snippet}」` : r.label))
+            .join(' | ')
+        : null;
       return [
         `[${c.status}] ${c.id}  (${c.type}${mode}${clip})  ${c.title}${tags}${match}${pendingNote}`,
+        ...(reasonLine ? [reasonLine] : []),
         ...(c.segment_matches ?? []).map(s => '  ' + formatSegment(s)),
       ].join('\n');
     })
