@@ -1,0 +1,1618 @@
+{
+  "version": 1,
+  "description": "Anonymized, shareable 60-card VisualBrew search benchmark corpus covering video (18), web (16), image (14), and prompt (12) references with confusable pairs, multi-segment videos, and user concept_reviews.",
+  "cards": [
+    {
+      "id": "vid-01",
+      "type": "video",
+      "source_platform": "x",
+      "visual_source": "design_ui",
+      "video_mode": "full",
+      "duration_sec": 48,
+      "dominant_colors": ["#0A0A0F", "#7C3AED", "#E2E8F0"],
+      "raw": {
+        "title": "clip_2026_demo_01.mp4",
+        "user_note": "末尾拉远挺好看",
+        "tags": []
+      },
+      "light": {
+        "title": "暗黑紫光产品发布片 · 轨道收拢与末尾界面拉远",
+        "plain_memory": "黑底配淡淡紫色微光的金融产品发布短片，中段图标沿圆环向中心收拢，最后界面缩小、周围出现很多小窗口",
+        "tags": ["发布片", "暗黑紫光", "产品动效", "UI展示"],
+        "mood": ["克制", "科技感"],
+        "candidate_concepts": ["后拉观感"],
+        "concept_reviews": []
+      },
+      "segments": [
+        {
+          "start_ms": 16125,
+          "end_ms": 20000,
+          "note": "多个圆形图标沿轨道向中心收拢聚合成主面板",
+          "borrow": "向心收拢的缓动节奏",
+          "avoid": "不要照搬金融交易组件",
+          "tags": ["轨道收拢", "聚合", "动效"]
+        },
+        {
+          "start_ms": 37000,
+          "end_ms": 42000,
+          "note": "结尾主界面缩小，周围陆续出现一堆小卡片窗口，呈后拉观感",
+          "borrow": "由单功能退到整套产品全貌的节奏",
+          "avoid": "不要把文字缩得太小看不清",
+          "tags": ["后拉观感", "卡片墙", "收尾"]
+        }
+      ],
+      "timestamps": "- `00:16` 轨道收拢\n- `00:37` – `00:42` 界面缩小，周围出现多张卡片"
+    },
+    {
+      "id": "vid-02",
+      "type": "video",
+      "source_platform": "youtube",
+      "visual_source": "code_art",
+      "video_mode": "full",
+      "duration_sec": 35,
+      "dominant_colors": ["#111827", "#38BDF8", "#F8FAFC"],
+      "raw": {
+        "title": "3d_hardware_teaser.mp4",
+        "user_note": "3D 空间机位后移",
+        "tags": []
+      },
+      "light": {
+        "title": "三维硬件宣传片 · 真实透视镜头后拉",
+        "plain_memory": "深蓝黑棚拍质感的三维硬件短片，中段虚拟摄影机向后移动，近处旋钮比远处屏幕缩得更快，空间透视变化明显",
+        "tags": ["三维动画", "硬件宣传片", "空间透视"],
+        "mood": ["精密", "冷峻"],
+        "candidate_concepts": ["镜头后拉"],
+        "concept_reviews": [
+          { "id": "camera.dolly-out", "label": "镜头后拉", "decision": "kept" }
+        ]
+      },
+      "segments": [
+        {
+          "start_ms": 8000,
+          "end_ms": 14000,
+          "note": "虚拟相机沿轨道向后移动（Dolly Out），近景旋钮与远景展台产生明显透视视差",
+          "borrow": "镜头后拉时的景深与前后景速度差",
+          "avoid": "背景反光过暗",
+          "tags": ["镜头后拉", "Dolly Out", "透视"]
+        },
+        {
+          "start_ms": 22000,
+          "end_ms": 26500,
+          "note": "青蓝色细线轮廓扫过机身倒角",
+          "borrow": "材质高光描边",
+          "avoid": "",
+          "tags": ["高光", "描边"]
+        }
+      ],
+      "timestamps": "- `00:08` – `00:14` 相机后移，近远景透视变化"
+    },
+    {
+      "id": "vid-03",
+      "type": "video",
+      "source_platform": "youtube",
+      "visual_source": "photo_real",
+      "video_mode": "clip",
+      "clip_range": "00:10-00:35",
+      "duration_sec": 25,
+      "dominant_colors": ["#1C1917", "#F59E0B", "#E7E5E4"],
+      "raw": {
+        "title": "lens_macro_zoom.mp4",
+        "user_note": "三脚架固定机位变焦",
+        "tags": []
+      },
+      "light": {
+        "title": "光学镜头实拍样片 · 固定机位变焦拉远",
+        "plain_memory": "暖橙灯光桌面静物实拍，三脚架固定不动，缩短焦距把视角拉广，前景杯子和背景墙面等比例缩小",
+        "tags": ["实拍", "变焦", "静物"],
+        "mood": ["温暖", "克制"],
+        "candidate_concepts": ["变焦拉远"],
+        "concept_reviews": []
+      },
+      "segments": [
+        {
+          "start_ms": 12000,
+          "end_ms": 17000,
+          "note": "三脚架机位固定，镜头缩短焦距做变焦拉远（Zoom Out），前景与背景同比缩小、透视不变",
+          "borrow": "平顺的光学变焦曲线",
+          "avoid": "手抖和呼吸效应",
+          "tags": ["变焦拉远", "Zoom Out"]
+        }
+      ],
+      "timestamps": "- `00:12` – `00:17` 固定机位缩短焦距，前景背景同比缩小"
+    },
+    {
+      "id": "vid-04",
+      "type": "video",
+      "source_platform": "bilibili",
+      "visual_source": "design_ui",
+      "video_mode": "full",
+      "duration_sec": 30,
+      "dominant_colors": ["#0F172A", "#6366F1", "#F1F5F9"],
+      "raw": {
+        "title": "bento_layers_motion.mp4",
+        "user_note": "卡片分层错峰缩放",
+        "tags": []
+      },
+      "light": {
+        "title": "模块化仪表盘宣传片 · 卡片分层独立缩放",
+        "plain_memory": "深蓝背景上的 Bento 界面短片，前景主面板和周边子卡片按不同起始时间和缩放中心各自缩小，模拟空间景深",
+        "tags": ["Bento", "UI动效", "分层"],
+        "mood": ["利落", "现代"],
+        "candidate_concepts": ["分层缩放"],
+        "concept_reviews": []
+      },
+      "segments": [
+        {
+          "start_ms": 5000,
+          "end_ms": 10000,
+          "note": "主面板先缩小，四张副卡片延迟 120ms 按各自锚点分层缩放进场",
+          "borrow": "各图层独立起动的错峰层次",
+          "avoid": "同时乱动显得杂乱",
+          "tags": ["分层缩放", "错峰", "卡片"]
+        }
+      ],
+      "timestamps": "- `00:05` – `00:10` 主副卡片各自独立缩放"
+    },
+    {
+      "id": "vid-05",
+      "type": "video",
+      "source_platform": "x",
+      "visual_source": "design_ui",
+      "video_mode": "full",
+      "duration_sec": 24,
+      "dominant_colors": ["#18181B", "#A855F7", "#FFFFFF"],
+      "raw": {
+        "title": "flat_scale_ui_demo.mp4",
+        "user_note": "只是平面缩放感，没有透视证据，别标成真后拉",
+        "tags": []
+      },
+      "light": {
+        "title": "黑紫编辑器录屏 · 整体平面缩小展示总览",
+        "plain_memory": "黑紫配色的代码工具录屏，后半段画面整体缩小露出两侧辅助面板，看起来像拉远但没有透视变化",
+        "tags": ["录屏动效", "暗黑紫", "编辑器"],
+        "mood": ["紧凑"],
+        "candidate_concepts": ["后拉观感"],
+        "concept_reviews": [
+          { "id": "camera.dolly-out", "label": "镜头后拉", "decision": "rejected" },
+          { "id": "camera.pull-back-look", "label": "后拉观感", "decision": "kept" }
+        ]
+      },
+      "segments": [
+        {
+          "start_ms": 14000,
+          "end_ms": 19000,
+          "note": "代码窗口整体等比缩小，左右侧面板滑入，仅呈后拉观感",
+          "borrow": "留出周边上下文的节奏",
+          "avoid": "不要误标成镜头后拉 Dolly Out",
+          "tags": ["后拉观感", "缩放"]
+        }
+      ],
+      "timestamps": "- `00:14` – `00:19` 编辑器缩小露出左右面板"
+    },
+    {
+      "id": "vid-06",
+      "type": "video",
+      "source_platform": "youtube",
+      "visual_source": "design_ui",
+      "video_mode": "full",
+      "duration_sec": 40,
+      "dominant_colors": ["#09090B", "#FFFFFF", "#EF4444"],
+      "raw": {
+        "title": "brand_reel_matchcut.mp4",
+        "user_note": "圆形切圆形特别丝滑",
+        "tags": []
+      },
+      "light": {
+        "title": "黑白红品牌短片 · 圆形轮廓图形匹配剪辑",
+        "plain_memory": "高对比黑白红品牌片，前镜头的圆形表盘直接切到下一镜头的环形进度条，轮廓完全接上，后段配粗体无衬线大字",
+        "tags": ["品牌短片", "转场", "黑白红", "图形匹配"],
+        "mood": ["锐利", "高能"],
+        "candidate_concepts": ["图形匹配剪辑", "无衬线体"],
+        "concept_reviews": []
+      },
+      "segments": [
+        {
+          "start_ms": 4000,
+          "end_ms": 7000,
+          "note": "圆形表盘直接硬切到同尺寸环形加载图，用相似轮廓接住视线（图形匹配剪辑）",
+          "borrow": "硬切前后的同心圆构图衔接",
+          "avoid": "多余的闪白过渡",
+          "tags": ["图形匹配剪辑", "转场", "圆形"]
+        },
+        {
+          "start_ms": 15000,
+          "end_ms": 19000,
+          "note": "白色粗体无衬线大标题配合鼓点逐词切入",
+          "borrow": "干脆的文字节奏",
+          "avoid": "",
+          "tags": ["无衬线体", "大字", "标题"]
+        }
+      ],
+      "timestamps": "- `00:04` – `00:07` 圆形表盘与环形图标轮廓匹配硬切\n- `00:15` – `00:19` 白色无衬线大字卡点"
+    },
+    {
+      "id": "vid-07",
+      "type": "video",
+      "source_platform": "youtube",
+      "visual_source": "photo_real",
+      "video_mode": "full",
+      "duration_sec": 36,
+      "dominant_colors": ["#0F172A", "#F97316", "#CBD5E1"],
+      "raw": {
+        "title": "editorial_trailer_07.mp4",
+        "user_note": "城市夜景和界面叠化过渡",
+        "tags": []
+      },
+      "light": {
+        "title": "叙事预告片 · 城市夜景与界面叠化转场",
+        "plain_memory": "暖橙灯光与深蓝夜景的叙事短片，中段两幅画面重叠着缓慢淡出淡入，城市光斑直接融进产品界面",
+        "tags": ["预告片", "叠化", "转场", "叙事"],
+        "mood": ["抒情", "电影感"],
+        "candidate_concepts": ["叠化"],
+        "concept_reviews": []
+      },
+      "segments": [
+        {
+          "start_ms": 9000,
+          "end_ms": 13000,
+          "note": "城市夜景逐渐淡出同时产品界面逐渐显现，中间帧两幅画面重叠（叠化 / Dissolve）",
+          "borrow": "柔和的情绪衔接节奏",
+          "avoid": "中间透明度过灰发脏",
+          "tags": ["叠化", "Dissolve", "转场"]
+        }
+      ],
+      "timestamps": "- `00:09` – `00:13` 夜景与界面交叠淡入淡出"
+    },
+    {
+      "id": "vid-08",
+      "type": "video",
+      "source_platform": "bilibili",
+      "visual_source": "design_ui",
+      "video_mode": "full",
+      "duration_sec": 28,
+      "dominant_colors": ["#111111", "#FFFFFF", "#FB923C"],
+      "raw": {
+        "title": "kinetic_type_sport.mp4",
+        "user_note": "横向高速甩字带模糊",
+        "tags": []
+      },
+      "light": {
+        "title": "黑底橙边动效字短片 · 横向高速位移运动模糊",
+        "plain_memory": "黑底白字配橙色细线的快节奏动效字宣传片，大字横向高速甩入急停，轮廓沿运动方向拉出连续拖影",
+        "tags": ["动效字", "Kinetic Typography", "快节奏", "黑底"],
+        "mood": ["凌厉", "力量感"],
+        "candidate_concepts": ["运动模糊", "无衬线体"],
+        "concept_reviews": []
+      },
+      "segments": [
+        {
+          "start_ms": 3000,
+          "end_ms": 6000,
+          "note": "白色大字高速横移急停，沿运动方向呈现连续运动模糊拖影",
+          "borrow": "急加速加方向性运动模糊的冲击力",
+          "avoid": "停稳后还残留模糊",
+          "tags": ["运动模糊", "大字", "急停"]
+        },
+        {
+          "start_ms": 11000,
+          "end_ms": 14000,
+          "note": "橙色高亮细边框绕文字外框快速扫过",
+          "borrow": "利落的描边扫光",
+          "avoid": "",
+          "tags": ["描边", "橙色"]
+        }
+      ],
+      "timestamps": "- `00:03` – `00:06` 白色大字横移急停带方向性运动模糊"
+    },
+    {
+      "id": "vid-09",
+      "type": "video",
+      "source_platform": "x",
+      "visual_source": "code_art",
+      "video_mode": "full",
+      "duration_sec": 26,
+      "dominant_colors": ["#090514", "#C026D3", "#38BDF8"],
+      "raw": {
+        "title": "neon_echo_visual.mp4",
+        "user_note": "霓虹线框拖着一串重影",
+        "tags": []
+      },
+      "light": {
+        "title": "赛博霓虹视觉循环 · 移动轮廓多重残影",
+        "plain_memory": "深紫黑底色的音乐视觉片，青紫色霓虹线框字移动时身后留着五六份清晰可辨的重叠轮廓，不是连续模糊",
+        "tags": ["赛博", "霓虹", "紫青", "音乐视觉"],
+        "mood": ["迷幻", "先锋"],
+        "candidate_concepts": ["多重残影"],
+        "concept_reviews": []
+      },
+      "segments": [
+        {
+          "start_ms": 7000,
+          "end_ms": 12000,
+          "note": "霓虹线框主体斜向滑过，身后留下一串清晰分层的多重残影轮廓",
+          "borrow": "逐帧抽离的清晰重影层次",
+          "avoid": "过度闪烁刺眼",
+          "tags": ["多重残影", "霓虹", "拖影"]
+        }
+      ],
+      "timestamps": "- `00:07` – `00:12` 移动主体身后留下一串清晰重叠轮廓"
+    },
+    {
+      "id": "vid-10",
+      "type": "video",
+      "source_platform": "x",
+      "visual_source": "design_ui",
+      "video_mode": "full",
+      "duration_sec": 32,
+      "dominant_colors": ["#0B0A14", "#8B5CF6", "#E2E8F0"],
+      "raw": {
+        "title": "fintech_chart_promo.mp4",
+        "user_note": "暗黑紫色数据图表动画",
+        "tags": []
+      },
+      "light": {
+        "title": "暗黑紫色数据看板宣传片 · 折线绘制与悬停微光",
+        "plain_memory": "黑底紫光的金融看板短片，全程特写数据卡片和折线图逐段生长，鼠标滑过时边框亮起紫色微光，没有拉远镜头",
+        "tags": ["发布片", "暗黑紫光", "数据图表", "微交互"],
+        "mood": ["克制", "高级感"],
+        "candidate_concepts": ["无衬线体"],
+        "concept_reviews": []
+      },
+      "segments": [
+        {
+          "start_ms": 4000,
+          "end_ms": 9000,
+          "note": "紫色发光折线图从左向右平滑绘制，数字滚动递增",
+          "borrow": "克制的数字跳动曲线",
+          "avoid": "过多网格干扰",
+          "tags": ["折线图", "数据动画"]
+        },
+        {
+          "start_ms": 18000,
+          "end_ms": 22000,
+          "note": "鼠标移过卡片时 1px 紫色边缘微光随光标追踪",
+          "borrow": "光标跟随高光边框",
+          "avoid": "",
+          "tags": ["微光", "边框", "悬停"]
+        }
+      ],
+      "timestamps": "- `00:04` – `00:09` 紫色折线图逐段绘制\n- `00:18` – `00:22` 卡片边缘微光悬停"
+    },
+    {
+      "id": "vid-11",
+      "type": "video",
+      "source_platform": "youtube",
+      "visual_source": "design_ui",
+      "video_mode": "full",
+      "duration_sec": 25,
+      "dominant_colors": ["#0A101F", "#2563EB", "#22D3EE"],
+      "raw": {
+        "title": "saas_changelog_11.mp4",
+        "user_note": "命令面板弹出特别干脆",
+        "tags": []
+      },
+      "light": {
+        "title": "深蓝 SaaS 更新短片 · 命令面板弹性弹出",
+        "plain_memory": "深蓝青色开发者工具更新片，开头快捷键唤出搜索命令框弹性跳出，后段左侧菜单平滑展开",
+        "tags": ["SaaS", "命令面板", "弹性动效", "深蓝"],
+        "mood": ["高效", "干净"],
+        "candidate_concepts": ["无衬线体"],
+        "concept_reviews": []
+      },
+      "segments": [
+        {
+          "start_ms": 2000,
+          "end_ms": 6000,
+          "note": "Cmd+K 搜索命令框带轻微过冲弹性弹出，列表项依次浮现",
+          "borrow": "轻快无拖沓的弹簧参数",
+          "avoid": "过冲幅度过大显得幼稚",
+          "tags": ["弹性", "弹出", "搜索框"]
+        },
+        {
+          "start_ms": 14000,
+          "end_ms": 19000,
+          "note": "左侧导航栏平滑展开，右侧内容区自适应重排",
+          "borrow": "布局重排不跳动",
+          "avoid": "",
+          "tags": ["菜单", "展开"]
+        }
+      ],
+      "timestamps": "- `00:02` – `00:06` 命令搜索框弹性弹出"
+    },
+    {
+      "id": "vid-12",
+      "type": "video",
+      "source_platform": "x",
+      "visual_source": "design_ui",
+      "video_mode": "full",
+      "duration_sec": 30,
+      "dominant_colors": ["#F8FAFC", "#3B82F6", "#64748B"],
+      "raw": {
+        "title": "light_workspace_drag.mp4",
+        "user_note": "浅色白底拖拽吸附手感",
+        "tags": []
+      },
+      "light": {
+        "title": "白底协同工作台演示 · 卡片拖拽排序与磁吸对齐",
+        "plain_memory": "干净浅白灰配蓝色的任务看板录屏，拖动卡片时轻微倾斜并投出柔和阴影，松手磁吸落位",
+        "tags": ["白底", "拖拽", "微交互", "看板"],
+        "mood": ["轻盈", "舒适"],
+        "candidate_concepts": ["点阵背景"],
+        "concept_reviews": []
+      },
+      "segments": [
+        {
+          "start_ms": 6000,
+          "end_ms": 11000,
+          "note": "白底点阵画布上拖动任务卡片，轻微旋转 2 度并在落位时磁吸回弹",
+          "borrow": "拖拽抬起阴影和磁吸手感",
+          "avoid": "旋转角度太夸张",
+          "tags": ["拖拽", "磁吸", "点阵背景"]
+        }
+      ],
+      "timestamps": "- `00:06` – `00:11` 卡片拖拽排序与磁吸对齐"
+    },
+    {
+      "id": "vid-13",
+      "type": "video",
+      "source_platform": "x",
+      "visual_source": "code_art",
+      "video_mode": "full",
+      "duration_sec": 15,
+      "dominant_colors": ["#060814", "#06B6D4", "#9333EA"],
+      "raw": {
+        "title": "shader_aurora_loop.mp4",
+        "user_note": "GLSL 流体弥散极光背景",
+        "tags": []
+      },
+      "light": {
+        "title": "WebGL 青紫弥散极光流体背景循环",
+        "plain_memory": "黑底上青色和紫色流体光团像极光一样缓慢呼吸流动，适合拿去做官网首屏动态背景",
+        "tags": ["Shader", "弥散渐变", "极光", "动态背景"],
+        "mood": ["梦幻", "静谧"],
+        "candidate_concepts": [],
+        "concept_reviews": []
+      },
+      "segments": [
+        {
+          "start_ms": 0,
+          "end_ms": 10000,
+          "note": "青紫双色流体光团低速无缝循环呼吸起伏",
+          "borrow": "低对比度不抢前景文字的背景流速",
+          "avoid": "饱和度太高影响文字可读性",
+          "tags": ["弥散", "流体", "背景"]
+        }
+      ],
+      "timestamps": "- `00:00` – `00:10` 青紫弥散流体缓慢呼吸"
+    },
+    {
+      "id": "vid-14",
+      "type": "video",
+      "source_platform": "youtube",
+      "visual_source": "code_art",
+      "video_mode": "full",
+      "duration_sec": 24,
+      "dominant_colors": ["#0D1117", "#67E8F9", "#E2E8F0"],
+      "raw": {
+        "title": "glass_prism_spin.mp4",
+        "user_note": "磨砂玻璃立方体旋转折射",
+        "tags": []
+      },
+      "light": {
+        "title": "3D 半透明毛玻璃棱镜旋转展示片",
+        "plain_memory": "深色背景中央一块半透明磨砂玻璃立方体缓慢旋转，边缘折射出青白色色散高光",
+        "tags": ["3D", "毛玻璃", "折射", "玻璃质感"],
+        "mood": ["通透", "未来感"],
+        "candidate_concepts": [],
+        "concept_reviews": []
+      },
+      "segments": [
+        {
+          "start_ms": 5000,
+          "end_ms": 10000,
+          "note": "半透明磨砂玻璃立方体匀速缓慢旋转，棱角出现柔和色散高光",
+          "borrow": "克制的玻璃折射边缘光",
+          "avoid": "背景太乱导致折射发花",
+          "tags": ["毛玻璃", "旋转", "3D"]
+        }
+      ],
+      "timestamps": "- `00:05` – `00:10` 磨砂玻璃立方体旋转折射"
+    },
+    {
+      "id": "vid-15",
+      "type": "video",
+      "source_platform": "bilibili",
+      "visual_source": "code_art",
+      "video_mode": "full",
+      "duration_sec": 18,
+      "dominant_colors": ["#050A06", "#22C55E", "#86EFAC"],
+      "raw": {
+        "title": "crt_terminal_intro.mp4",
+        "user_note": "复古绿字终端开机动画",
+        "tags": []
+      },
+      "light": {
+        "title": "复古 CRT 绿色终端命令行开场片",
+        "plain_memory": "纯黑屏幕配荧光绿等宽字体逐行打字机输出，带轻微扫描线和老式显示器微闪切换",
+        "tags": ["复古", "终端", "CRT", "绿色"],
+        "mood": ["极客", "怀旧"],
+        "candidate_concepts": [],
+        "concept_reviews": []
+      },
+      "segments": [
+        {
+          "start_ms": 2000,
+          "end_ms": 5500,
+          "note": "荧光绿等宽终端命令逐行快速打印，光标闪烁",
+          "borrow": "克制的命令行开机节奏",
+          "avoid": "屏幕抖动太厉害",
+          "tags": ["终端", "打字机", "复古"]
+        }
+      ],
+      "timestamps": "- `00:02` – `00:05.5` 绿色终端逐行输出"
+    },
+    {
+      "id": "vid-16",
+      "type": "video",
+      "source_platform": "x",
+      "visual_source": "design_ui",
+      "video_mode": "full",
+      "duration_sec": 20,
+      "dominant_colors": ["#F9FAFB", "#10B981", "#1F2937"],
+      "raw": {
+        "title": "mobile_sheet_micro.mp4",
+        "user_note": "移动端底部抽屉和打勾微动效",
+        "tags": []
+      },
+      "light": {
+        "title": "浅色移动端引导动效 · 底部抽屉与绿色勾选反馈",
+        "plain_memory": "白灰底配翠绿色强调色的手机应用演示，底部卡片弹簧滑出，点确认后绿色圆圈绽放打勾",
+        "tags": ["移动端", "微交互", "弹簧动效", "翠绿"],
+        "mood": ["愉悦", "轻快"],
+        "candidate_concepts": ["无衬线体"],
+        "concept_reviews": []
+      },
+      "segments": [
+        {
+          "start_ms": 3000,
+          "end_ms": 7000,
+          "note": "底部圆角抽屉卡片带弹簧阻尼向上滑出",
+          "borrow": "自然的阻尼曲线",
+          "avoid": "",
+          "tags": ["抽屉", "弹簧"]
+        },
+        {
+          "start_ms": 10000,
+          "end_ms": 14000,
+          "note": "翠绿色圆形按钮收缩后展开打勾完成微交互",
+          "borrow": "清晰的操作完成反馈",
+          "avoid": "耗时太长阻塞流程",
+          "tags": ["微交互", "按钮", "反馈"]
+        }
+      ],
+      "timestamps": "- `00:10` – `00:14` 绿色勾选完成微交互"
+    },
+    {
+      "id": "vid-17",
+      "type": "video",
+      "source_platform": "youtube",
+      "visual_source": "photo_real",
+      "video_mode": "full",
+      "duration_sec": 45,
+      "dominant_colors": ["#0C4A6E", "#E0F2FE", "#F8FAFC"],
+      "raw": {
+        "title": "coast_aerial_dolly.mp4",
+        "user_note": "航拍后退显露整片海岸建筑",
+        "tags": []
+      },
+      "light": {
+        "title": "建筑纪录片实拍 · 航拍镜头后拉展现海岸全貌",
+        "plain_memory": "蓝白清爽色调的建筑实拍短片，无人机从白墙窗框稳步向后移镜，近景屋檐退场更快，视野敞开看到整片海岸",
+        "tags": ["实拍", "航拍", "建筑", "蓝白"],
+        "mood": ["开阔", "宁静"],
+        "candidate_concepts": ["镜头后拉"],
+        "concept_reviews": []
+      },
+      "segments": [
+        {
+          "start_ms": 12000,
+          "end_ms": 18000,
+          "note": "航拍机位持续向后移镜（Dolly Out），近景屋檐比远处海平面缩得更快，透视显著变化",
+          "borrow": "稳健缓慢的空间揭示速度",
+          "avoid": "速度忽快忽慢",
+          "tags": ["镜头后拉", "航拍", "实拍"]
+        }
+      ],
+      "timestamps": "- `00:12` – `00:18` 航拍机位后移揭示海岸全貌"
+    },
+    {
+      "id": "vid-18",
+      "type": "video",
+      "source_platform": "bilibili",
+      "visual_source": "design_ui",
+      "video_mode": "full",
+      "duration_sec": 22,
+      "dominant_colors": ["#171717", "#DC2626", "#FACC15"],
+      "raw": {
+        "title": "zine_halftone_motion.mp4",
+        "user_note": "印刷网点加粗衬线动态海报",
+        "tags": []
+      },
+      "light": {
+        "title": "红黄黑印刷杂志风动态海报 · 半调网点明暗与衬线大字",
+        "plain_memory": "复古孔版印刷质感的动态海报短片，用大小疏密变化的小圆点表现阴影层次，配粗黑衬线体大标题逐帧跳切",
+        "tags": ["动态海报", "印刷风", "红黄黑", "复古"],
+        "mood": ["热烈", "独立出版"],
+        "candidate_concepts": ["半调网点", "衬线体"],
+        "concept_reviews": []
+      },
+      "segments": [
+        {
+          "start_ms": 4000,
+          "end_ms": 8000,
+          "note": "人物剪影的明暗过渡全部由粗细变化的半调网点构成",
+          "borrow": "网点随明暗疏密变化的印刷层次",
+          "avoid": "点太密压缩后糊成噪点",
+          "tags": ["半调网点", "印刷"]
+        },
+        {
+          "start_ms": 13000,
+          "end_ms": 17000,
+          "note": "粗体衬线体大标题按 12fps 逐帧跳切出现",
+          "borrow": "手工定格般的节奏感",
+          "avoid": "",
+          "tags": ["衬线体", "标题"]
+        }
+      ],
+      "timestamps": "- `00:04` – `00:08` 半调网点明暗过渡\n- `00:13` – `00:17` 粗衬线标题跳切"
+    },
+    {
+      "id": "web-01",
+      "type": "web",
+      "source_platform": "web",
+      "visual_source": "design_ui",
+      "dominant_colors": ["#09090B", "#7C3AED", "#E4E4E7"],
+      "raw": {
+        "title": "https://example-saas-01.test",
+        "user_note": "很像 Linear 风格的黑底官网首屏",
+        "tags": []
+      },
+      "light": {
+        "title": "暗黑微光 SaaS 官网首屏 · 点阵底纹与无衬线大标题",
+        "plain_memory": "纯黑底色配柔和紫色顶部光晕的开发者 SaaS 首页，背景铺了细小等距点阵，1px 半透明细边卡片，克制高级",
+        "tags": ["SaaS官网", "暗黑风", "Linear风", "首屏", "点阵"],
+        "mood": ["克制", "高级感"],
+        "candidate_concepts": ["点阵背景", "无衬线体"],
+        "concept_reviews": []
+      },
+      "segments": [],
+      "timestamps": "首屏 hero 区：黑底紫色微光配无衬线大标题与等距点阵背景"
+    },
+    {
+      "id": "web-02",
+      "type": "web",
+      "source_platform": "web",
+      "visual_source": "design_ui",
+      "dominant_colors": ["#070B14", "#06B6D4", "#F1F5F9"],
+      "raw": {
+        "title": "https://example-devtools-02.test",
+        "user_note": "青色发光代码编辑器官网",
+        "tags": []
+      },
+      "light": {
+        "title": "黑青开发者工具官网 · 代码框首屏与方格线",
+        "plain_memory": "深蓝黑底色配青色荧光高光的命令行工具落地页，首屏中央是交互式代码编辑器预览，方格线背景，无衬线字体",
+        "tags": ["开发者工具", "暗黑风", "官网", "青色", "代码"],
+        "mood": ["硬核", "冷峻"],
+        "candidate_concepts": ["无衬线体"],
+        "concept_reviews": []
+      },
+      "segments": [],
+      "timestamps": "首屏 hero 区：深蓝黑底配青色高亮代码预览框"
+    },
+    {
+      "id": "web-03",
+      "type": "web",
+      "source_platform": "web",
+      "visual_source": "design_ui",
+      "dominant_colors": ["#FAFAF9", "#18181B", "#DC2626"],
+      "raw": {
+        "title": "https://example-editorial-03.test",
+        "user_note": "瑞士杂志风白底衬线排版",
+        "tags": []
+      },
+      "light": {
+        "title": "白底瑞士杂志风工作室官网 · 大号衬线标题与大面积留白",
+        "plain_memory": "米白底色配黑色大号衬线体标题和少量正红点缀的创意工作室首页，网格严谨，留白充裕，像纸质社论杂志",
+        "tags": ["杂志风", "瑞士网格", "白底", "排版", "留白"],
+        "mood": ["优雅", "编辑感"],
+        "candidate_concepts": ["衬线体"],
+        "concept_reviews": []
+      },
+      "segments": [],
+      "timestamps": "首屏标题区：大号衬线体主标题配严格分栏留白"
+    },
+    {
+      "id": "web-04",
+      "type": "web",
+      "source_platform": "web",
+      "visual_source": "design_ui",
+      "dominant_colors": ["#FFFFFF", "#111827", "#9CA3AF"],
+      "raw": {
+        "title": "https://example-portfolio-04.test",
+        "user_note": "极简黑白作品集网站",
+        "tags": []
+      },
+      "light": {
+        "title": "极简白底设计师作品集 · 非对称大图与无衬线导航",
+        "plain_memory": "纯白极简背景的个人作品集网站，克制的无衬线细字导航配错落排布的大尺寸作品图，没有多余装饰",
+        "tags": ["作品集", "极简", "白底", "黑白"],
+        "mood": ["干净", "克制"],
+        "candidate_concepts": ["无衬线体"],
+        "concept_reviews": []
+      },
+      "segments": [],
+      "timestamps": "首屏作品列表：非对称网格与极简无衬线导航"
+    },
+    {
+      "id": "web-05",
+      "type": "web",
+      "source_platform": "web",
+      "visual_source": "design_ui",
+      "dominant_colors": ["#0B1020", "#8B5CF6", "#38BDF8"],
+      "raw": {
+        "title": "https://example-pricing-05.test",
+        "user_note": "三栏定价页推荐档有紫光边",
+        "tags": []
+      },
+      "light": {
+        "title": "暗黑 SaaS 定价对比页 · 三栏卡片与紫光高亮推荐方案",
+        "plain_memory": "深色三栏价格表页面，中间推荐档卡片带紫色发光描边和轻微上浮感，下方是清晰的权益勾选对比表",
+        "tags": ["定价页", "SaaS", "暗黑紫光", "对比表"],
+        "mood": ["清晰", "现代"],
+        "candidate_concepts": ["无衬线体"],
+        "concept_reviews": []
+      },
+      "segments": [],
+      "timestamps": "价格卡片区：三栏方案对比，中间推荐档带紫色发光描边"
+    },
+    {
+      "id": "web-06",
+      "type": "web",
+      "source_platform": "web",
+      "visual_source": "design_ui",
+      "dominant_colors": ["#121215", "#F59E0B", "#E4E4E7"],
+      "raw": {
+        "title": "https://example-bento-06.test",
+        "user_note": "暗灰橙色 Bento 功能格子页",
+        "tags": []
+      },
+      "light": {
+        "title": "AI 产品 Bento 格子功能首页 · 暖橙图标与深灰模块卡片",
+        "plain_memory": "深炭灰背景配暖橙琥珀色高光的 AI 产品官网，用大小错落的 Bento 格子卡片分区展示功能，悬停有细微亮边",
+        "tags": ["Bento", "功能页", "暗灰", "暖橙", "卡片布局"],
+        "mood": ["温暖科技", "有序"],
+        "candidate_concepts": ["无衬线体"],
+        "concept_reviews": []
+      },
+      "segments": [],
+      "timestamps": "功能网格区：6 块错落 Bento 卡片配暖橙高亮图标"
+    },
+    {
+      "id": "web-07",
+      "type": "web",
+      "source_platform": "web",
+      "visual_source": "code_art",
+      "dominant_colors": ["#050A0A", "#10B981", "#E2E8F0"],
+      "raw": {
+        "title": "https://example-webgl-07.test",
+        "user_note": "滚屏视差绿色粒子 WebGL 官网",
+        "tags": []
+      },
+      "light": {
+        "title": "WebGL 创意机构交互站 · 翠绿三维粒子场与滚屏视差",
+        "plain_memory": "黑底翡翠绿三维粒子云随鼠标和滚轮变形的创意工作室网站，滚屏视差衔接章节标题",
+        "tags": ["WebGL", "粒子", "滚屏视差", "翠绿", "创意站"],
+        "mood": ["沉浸", "实验感"],
+        "candidate_concepts": [],
+        "concept_reviews": []
+      },
+      "segments": [],
+      "timestamps": "首屏 3D 画布：绿色粒子场响应鼠标与滚动视差"
+    },
+    {
+      "id": "web-08",
+      "type": "web",
+      "source_platform": "web",
+      "visual_source": "design_ui",
+      "dominant_colors": ["#FEF08A", "#171717", "#EF4444"],
+      "raw": {
+        "title": "https://example-zine-08.test",
+        "user_note": "亮黄粗野印刷网点专题站",
+        "tags": []
+      },
+      "light": {
+        "title": "复古孔版印刷专题站 · 亮黄底半调网点与粗黑边框",
+        "plain_memory": "明黄底色配粗黑边框和正红点缀的独立出版专题页，主视觉插画用大小渐变的半调网点做明暗阴影",
+        "tags": ["印刷风", "粗野主义", "亮黄", "专题页"],
+        "mood": ["张扬", "复古"],
+        "candidate_concepts": ["半调网点"],
+        "concept_reviews": []
+      },
+      "segments": [],
+      "timestamps": "首屏主视觉：明黄背景配半调网点阴影插画与粗黑线框"
+    },
+    {
+      "id": "web-09",
+      "type": "web",
+      "source_platform": "web",
+      "visual_source": "design_ui",
+      "dominant_colors": ["#F8FAFC", "#2563EB", "#94A3B8"],
+      "raw": {
+        "title": "https://example-canvas-09.test",
+        "user_note": "白板工具的浅灰点阵底纹很好看",
+        "tags": []
+      },
+      "light": {
+        "title": "白板协作工具官网 · 等距圆点阵画布背景与蓝色按钮",
+        "plain_memory": "浅白灰画布上铺满均匀等距的小圆点底纹，配清爽科技蓝 CTA 按钮和无衬线标题，非常适合画布类工具首屏",
+        "tags": ["画布工具", "白底", "点阵", "蓝色", "首屏"],
+        "mood": ["清爽", "理性"],
+        "candidate_concepts": ["点阵背景", "无衬线体"],
+        "concept_reviews": []
+      },
+      "segments": [],
+      "timestamps": "全页画布背景：等距浅灰圆点阵与高对比蓝色 CTA"
+    },
+    {
+      "id": "web-10",
+      "type": "web",
+      "source_platform": "web",
+      "visual_source": "design_ui",
+      "dominant_colors": ["#0B1220", "#06B6D4", "#22C55E"],
+      "raw": {
+        "title": "https://example-dashboard-10.test",
+        "user_note": "暗蓝数据仪表盘后台参考",
+        "tags": []
+      },
+      "light": {
+        "title": "深海蓝金融数据分析仪表盘 · 高密度图表与侧边栏",
+        "plain_memory": "深蓝黑底色的专业后台看板界面，青色和绿色双曲线图表、紧凑指标数字和左窄右宽三栏布局",
+        "tags": ["仪表盘", "后台", "数据分析", "深蓝", "图表"],
+        "mood": ["专业", "精密"],
+        "candidate_concepts": ["无衬线体"],
+        "concept_reviews": []
+      },
+      "segments": [],
+      "timestamps": "主看板区：指标 KPI 卡片与青绿双轴实时折线图"
+    },
+    {
+      "id": "web-11",
+      "type": "web",
+      "source_platform": "web",
+      "visual_source": "design_ui",
+      "dominant_colors": ["#1E1B4B", "#A855F7", "#22D3EE"],
+      "raw": {
+        "title": "https://example-glass-11.test",
+        "user_note": "极光渐变底上的毛玻璃音乐播放器",
+        "tags": []
+      },
+      "light": {
+        "title": "毛玻璃音乐播放器网页 · 紫青极光底与磨砂半透明面板",
+        "plain_memory": "蓝紫青弥散极光背景上悬浮多层半透明磨砂玻璃面板，带 1px 柔和白色内高光边，质感通透",
+        "tags": ["毛玻璃", "音乐播放器", "紫青渐变", "玻璃拟态"],
+        "mood": ["通透", "梦幻"],
+        "candidate_concepts": [],
+        "concept_reviews": []
+      },
+      "segments": [],
+      "timestamps": "主播放器卡片：多层 backdrop-blur 毛玻璃与紫青极光底层"
+    },
+    {
+      "id": "web-12",
+      "type": "web",
+      "source_platform": "web",
+      "visual_source": "design_ui",
+      "dominant_colors": ["#FAF7F2", "#D97706", "#292524"],
+      "raw": {
+        "title": "https://example-luxury-12.test",
+        "user_note": "米金奢华护肤品衬线官网",
+        "tags": []
+      },
+      "light": {
+        "title": "米白金色护肤品牌官网 · 细优雅衬线体与柔焦静物图",
+        "plain_memory": "暖米白配淡金点缀的高端美妆电商首页，细长优雅的衬线体大标题配柔和阳光静物摄影，节奏舒缓",
+        "tags": ["电商官网", "暖米白", "金色", "奢华", "品牌站"],
+        "mood": ["温润", "优雅"],
+        "candidate_concepts": ["衬线体"],
+        "concept_reviews": []
+      },
+      "segments": [],
+      "timestamps": "首屏大片区：柔焦暖光产品图叠加细衬线品牌标题"
+    },
+    {
+      "id": "web-13",
+      "type": "web",
+      "source_platform": "web",
+      "visual_source": "design_ui",
+      "dominant_colors": ["#FFFFFF", "#000000", "#D4D4D8"],
+      "raw": {
+        "title": "https://example-brutalist-13.test",
+        "user_note": "黑白粗野字体档案站",
+        "tags": []
+      },
+      "light": {
+        "title": "黑白粗野主义字体档案站 · 超大等宽数字与实线分割",
+        "plain_memory": "纯黑白高反差网站，满屏超大号无衬线和等宽数字排版，粗实线表格分割栏目，毫不修饰的硬朗风格",
+        "tags": ["粗野主义", "黑白", "字体排版", "档案站"],
+        "mood": ["硬朗", "直白"],
+        "candidate_concepts": ["无衬线体"],
+        "concept_reviews": []
+      },
+      "segments": [],
+      "timestamps": "列表页：实线分割的超大号黑白排版目录"
+    },
+    {
+      "id": "web-14",
+      "type": "web",
+      "source_platform": "web",
+      "visual_source": "design_ui",
+      "dominant_colors": ["#FFFFFF", "#4F46E5", "#475569"],
+      "raw": {
+        "title": "https://example-docs-14.test",
+        "user_note": "三栏技术文档站排版很舒服",
+        "tags": []
+      },
+      "light": {
+        "title": "清爽三栏开发者文档站 · 左目录树与靛蓝高亮导航",
+        "plain_memory": "白底浅灰边框的技术文档中心，左侧折叠目录树、中间舒适行宽正文、右侧页内大纲，靛蓝色激活态，无衬线字体",
+        "tags": ["文档站", "白底", "三栏布局", "开发者"],
+        "mood": ["清晰", "可读性强"],
+        "candidate_concepts": ["无衬线体"],
+        "concept_reviews": []
+      },
+      "segments": [],
+      "timestamps": "文档正文区：左目录 + 中正文 + 右 TOC 三栏阅读排版"
+    },
+    {
+      "id": "web-15",
+      "type": "web",
+      "source_platform": "web",
+      "visual_source": "design_ui",
+      "dominant_colors": ["#F0FDF4", "#15803D", "#1E293B"],
+      "raw": {
+        "title": "https://example-climate-15.test",
+        "user_note": "绿色滚动叙事年报网站",
+        "tags": []
+      },
+      "light": {
+        "title": "森林绿气候报告滚动叙事站 · 随滚屏展开的数据可视化",
+        "plain_memory": "浅绿白底配深森林绿的年度影响力报告网站，向下滚动时全幅摄影和环保数据图表交替浮现",
+        "tags": ["滚动叙事", "数据可视化", "绿色", "报告页"],
+        "mood": ["自然", "可信"],
+        "candidate_concepts": [],
+        "concept_reviews": []
+      },
+      "segments": [],
+      "timestamps": "数据章节：滚屏触发的森林绿柱状图与自然摄影"
+    },
+    {
+      "id": "web-16",
+      "type": "web",
+      "source_platform": "web",
+      "visual_source": "design_ui",
+      "dominant_colors": ["#FAFAFA", "#7C3AED", "#E5E7EB"],
+      "raw": {
+        "title": "https://example-uikit-16.test",
+        "user_note": "浅色组件库展示页，预览框有点阵底纹",
+        "tags": []
+      },
+      "light": {
+        "title": "浅灰紫强调设计系统组件展示页 · 点阵预览框与微交互按钮",
+        "plain_memory": "浅白灰背景配紫色主按钮的设计系统官网，每个组件演示窗里都有细腻的等距点阵背景，可直观试玩按钮和开关悬停",
+        "tags": ["设计系统", "组件库", "按钮", "微交互", "浅色"],
+        "mood": ["精致", "规范"],
+        "candidate_concepts": ["点阵背景", "无衬线体"],
+        "concept_reviews": []
+      },
+      "segments": [],
+      "timestamps": "组件预览盒：点阵背景上的紫色主按钮与开关交互"
+    },
+    {
+      "id": "img-01",
+      "type": "image",
+      "source_platform": "local",
+      "visual_source": "design_ui",
+      "dominant_colors": ["#DC2626", "#FACC15", "#171717"],
+      "raw": {
+        "title": "riso_poster_01.png",
+        "user_note": "红黄黑孔版印刷网点音乐海报",
+        "tags": []
+      },
+      "light": {
+        "title": "红黄黑孔版印刷音乐节海报 · 粗颗粒半调网点明暗",
+        "plain_memory": "红黄黑三色套印的复古音乐节海报，人物和阴影全靠大小疏密变化的半调网点塑形，纸张油墨质感强",
+        "tags": ["海报", "孔版印刷", "复古", "红黄黑"],
+        "mood": ["热烈", "手工感"],
+        "candidate_concepts": ["半调网点"],
+        "concept_reviews": []
+      },
+      "segments": [],
+      "timestamps": ""
+    },
+    {
+      "id": "img-02",
+      "type": "image",
+      "source_platform": "local",
+      "visual_source": "design_ui",
+      "dominant_colors": ["#EFF6FF", "#1D4ED8", "#93C5FD"],
+      "raw": {
+        "title": "blueprint_dots_02.png",
+        "user_note": "蓝色工程蓝图风均匀圆点网格海报",
+        "tags": []
+      },
+      "light": {
+        "title": "蓝白工程蓝图海报 · 等距圆点阵背景与细线标注",
+        "plain_memory": "浅蓝白底铺满整齐等距的小圆点网格，上面叠了简洁的蓝线界面结构图和清晰无衬线注释，没有网点明暗变化",
+        "tags": ["蓝图", "海报", "点阵", "蓝白"],
+        "mood": ["理性", "工整"],
+        "candidate_concepts": ["点阵背景", "无衬线体"],
+        "concept_reviews": []
+      },
+      "segments": [],
+      "timestamps": ""
+    },
+    {
+      "id": "img-03",
+      "type": "image",
+      "source_platform": "local",
+      "visual_source": "diffusion",
+      "dominant_colors": ["#090814", "#9333EA", "#2563EB"],
+      "raw": {
+        "title": "cyber_neon_kv_03.png",
+        "user_note": "赛博蓝紫霓虹湿地面反光主视觉",
+        "tags": []
+      },
+      "light": {
+        "title": "赛博蓝紫霓虹主视觉 · 暗黑雨夜体积光与地面倒影",
+        "plain_memory": "黑底蓝紫霓虹光柱穿透薄雾的未来都市主视觉图，潮湿地面反射出紫色光晕，氛围感拉满",
+        "tags": ["赛博", "霓虹", "黑紫蓝", "主视觉", "光晕"],
+        "mood": ["神秘", "高对比"],
+        "candidate_concepts": [],
+        "concept_reviews": []
+      },
+      "segments": [],
+      "timestamps": ""
+    },
+    {
+      "id": "img-04",
+      "type": "image",
+      "source_platform": "local",
+      "visual_source": "design_ui",
+      "dominant_colors": ["#F5F5F4", "#171717", "#78716C"],
+      "raw": {
+        "title": "editorial_cover_04.png",
+        "user_note": "黑白极简杂志封面衬线刊头",
+        "tags": []
+      },
+      "light": {
+        "title": "极简黑白设计杂志封面 · 高对比衬线体大刊头",
+        "plain_memory": "灰白纸底上居中排版的大号高对比衬线体刊头，下方配一张黑白建筑静物照，经典瑞士编辑排版",
+        "tags": ["杂志封面", "排版", "极简", "黑白"],
+        "mood": ["典雅", "冷静"],
+        "candidate_concepts": ["衬线体"],
+        "concept_reviews": []
+      },
+      "segments": [],
+      "timestamps": ""
+    },
+    {
+      "id": "img-05",
+      "type": "image",
+      "source_platform": "local",
+      "visual_source": "diffusion",
+      "dominant_colors": ["#FFFBEB", "#F97316", "#FACC15"],
+      "raw": {
+        "title": "amber_glass_3d_05.png",
+        "user_note": "暖橙金色透明玻璃球 3D 渲染",
+        "tags": []
+      },
+      "light": {
+        "title": "暖橙琥珀玻璃球 3D 渲染图 · 柔和焦散与浅米白背景",
+        "plain_memory": "干净浅米白棚拍背景上漂浮的暖橙色和金黄色半透明玻璃球，投出温暖柔和的焦散光斑",
+        "tags": ["3D渲染", "暖橙", "金色", "玻璃材质"],
+        "mood": ["温暖", "通透"],
+        "candidate_concepts": [],
+        "concept_reviews": []
+      },
+      "segments": [],
+      "timestamps": ""
+    },
+    {
+      "id": "img-06",
+      "type": "image",
+      "source_platform": "local",
+      "visual_source": "photo_real",
+      "dominant_colors": ["#ECFDF5", "#059669", "#D1D5DB"],
+      "raw": {
+        "title": "botanical_pack_06.jpg",
+        "user_note": "哑光鼠尾草绿包装自然光摄影",
+        "tags": []
+      },
+      "light": {
+        "title": "自然光植物护肤包装实拍 · 哑光绿色瓶身与树影光斑",
+        "plain_memory": "清淡绿色哑光纸盒与磨砂玻璃瓶摆在浅灰石台上，清晨阳光透过叶片投下斑驳阴影，高级天然感",
+        "tags": ["包装设计", "产品摄影", "绿色", "自然光"],
+        "mood": ["舒缓", "有机"],
+        "candidate_concepts": [],
+        "concept_reviews": []
+      },
+      "segments": [],
+      "timestamps": ""
+    },
+    {
+      "id": "img-07",
+      "type": "image",
+      "source_platform": "local",
+      "visual_source": "design_ui",
+      "dominant_colors": ["#0F172A", "#22D3EE", "#A855F7"],
+      "raw": {
+        "title": "glass_widgets_07.png",
+        "user_note": "暗底毛玻璃小组件合集",
+        "tags": []
+      },
+      "light": {
+        "title": "暗底毛玻璃 UI 小组件合集 · 青紫弥散光与半透明卡片",
+        "plain_memory": "深色弥散极光背景上的磨砂半透明状态卡片组件，边框带细微反光，包含天气、进度条和快捷开关",
+        "tags": ["毛玻璃", "小组件", "UI卡片", "青紫"],
+        "mood": ["精致", "轻盈"],
+        "candidate_concepts": [],
+        "concept_reviews": []
+      },
+      "segments": [],
+      "timestamps": ""
+    },
+    {
+      "id": "img-08",
+      "type": "image",
+      "source_platform": "local",
+      "visual_source": "code_art",
+      "dominant_colors": ["#090D16", "#38BDF8", "#E2E8F0"],
+      "raw": {
+        "title": "topo_contour_08.png",
+        "user_note": "生成艺术等高线地形网格",
+        "tags": []
+      },
+      "light": {
+        "title": "参数化等高线地形线稿 · 黑底冰青细线生成艺术",
+        "plain_memory": "纯黑背景上用程序噪声生成的冰青色细等高线起伏地形图，适合做科技峰会主视觉或抽象背景",
+        "tags": ["生成艺术", "等高线", "线框", "黑底青线"],
+        "mood": ["冷静", "精密"],
+        "candidate_concepts": [],
+        "concept_reviews": []
+      },
+      "segments": [],
+      "timestamps": ""
+    },
+    {
+      "id": "img-09",
+      "type": "image",
+      "source_platform": "local",
+      "visual_source": "photo_real",
+      "dominant_colors": ["#111111", "#737373", "#F5F5F5"],
+      "raw": {
+        "title": "mono_grain_35mm_09.jpg",
+        "user_note": "黑白 35mm 胶片粗颗粒街拍",
+        "tags": []
+      },
+      "light": {
+        "title": "黑白 35mm 胶片颗粒街拍人像 · 高反差硬光阴影",
+        "plain_memory": "明显胶片颗粒和暗角质感的黑白街头摄影，斜射硬光拉出建筑长影，情绪厚重",
+        "tags": ["胶片", "黑白摄影", "颗粒感", "高对比"],
+        "mood": ["纪实", "粗粝"],
+        "candidate_concepts": [],
+        "concept_reviews": []
+      },
+      "segments": [],
+      "timestamps": ""
+    },
+    {
+      "id": "img-10",
+      "type": "image",
+      "source_platform": "local",
+      "visual_source": "design_ui",
+      "dominant_colors": ["#0B1120", "#38BDF8", "#818CF8"],
+      "raw": {
+        "title": "isometric_infra_10.png",
+        "user_note": "深蓝等距立体架构图",
+        "tags": []
+      },
+      "light": {
+        "title": "深蓝等距 3D 云架构示意图 · 发光数据管线与立体模块",
+        "plain_memory": "暗蓝背景上的等距三维服务器集群示意图，青紫色发光线条连接各个立体模块，标注清晰整洁",
+        "tags": ["架构图", "等距3D", "深蓝", "技术插画"],
+        "mood": ["清晰", "科技感"],
+        "candidate_concepts": ["无衬线体"],
+        "concept_reviews": []
+      },
+      "segments": [],
+      "timestamps": ""
+    },
+    {
+      "id": "img-11",
+      "type": "image",
+      "source_platform": "local",
+      "visual_source": "photo_real",
+      "dominant_colors": ["#FAF8F5", "#262626", "#A3A3A3"],
+      "raw": {
+        "title": "book_spread_serif_11.jpg",
+        "user_note": "纸质画册双页衬线正文排版",
+        "tags": []
+      },
+      "light": {
+        "title": "纸质艺术画册跨页实拍 · 经典衬线正文与宽页边距",
+        "plain_memory": "摊开的米白艺术画册跨页实拍，优雅的古典衬线体正文搭配超大页边留白和精细页码标注",
+        "tags": ["画册", "书籍排版", "留白", "纸质"],
+        "mood": ["沉静", "经典"],
+        "candidate_concepts": ["衬线体"],
+        "concept_reviews": []
+      },
+      "segments": [],
+      "timestamps": ""
+    },
+    {
+      "id": "img-12",
+      "type": "image",
+      "source_platform": "local",
+      "visual_source": "design_ui",
+      "dominant_colors": ["#4C1D95", "#F97316", "#3B82F6"],
+      "raw": {
+        "title": "conf_mesh_poster_12.png",
+        "user_note": "紫橙蓝弥散渐变科技大会海报",
+        "tags": []
+      },
+      "light": {
+        "title": "科技峰会弥散渐变主视觉海报 · 紫橙蓝光斑与粗无衬线标题",
+        "plain_memory": "紫色、亮橙与深蓝柔和融合的弥散渐变大会海报，叠加粗大白色无衬线英文字标和细微纸质噪点",
+        "tags": ["大会海报", "弥散渐变", "紫橙蓝", "主视觉"],
+        "mood": ["活力", "现代"],
+        "candidate_concepts": ["无衬线体"],
+        "concept_reviews": []
+      },
+      "segments": [],
+      "timestamps": ""
+    },
+    {
+      "id": "img-13",
+      "type": "image",
+      "source_platform": "local",
+      "visual_source": "design_ui",
+      "dominant_colors": ["#171717", "#EF4444", "#FAFAFA"],
+      "raw": {
+        "title": "red_black_flyer_13.png",
+        "user_note": "红黑复印机噪点展览传单",
+        "tags": []
+      },
+      "light": {
+        "title": "红黑粗野展览海报 · 复印机粗颗粒与满版冲击大字",
+        "plain_memory": "深黑配正红的双色先锋展览海报，带老式复印机粗砺噪点，超大号歪斜无衬线字撑满版面",
+        "tags": ["展览海报", "粗野主义", "红黑", "噪点"],
+        "mood": ["尖锐", "先锋"],
+        "candidate_concepts": ["无衬线体"],
+        "concept_reviews": []
+      },
+      "segments": [],
+      "timestamps": ""
+    },
+    {
+      "id": "img-14",
+      "type": "image",
+      "source_platform": "local",
+      "visual_source": "photo_real",
+      "dominant_colors": ["#F3F4F6", "#9CA3AF", "#1F2937"],
+      "raw": {
+        "title": "aluminum_macro_14.jpg",
+        "user_note": "银灰阳极氧化铝硬件棚拍细节",
+        "tags": []
+      },
+      "light": {
+        "title": "银灰阳极氧化铝硬件棚拍特写 · 金属倒角与柔光轮廓",
+        "plain_memory": "极简浅灰棚拍环境下的银色铝合金机身微距实拍，细腻喷砂颗粒和高亮CNC倒角，工业设计质感强",
+        "tags": ["工业设计", "硬件摄影", "银灰", "金属质感"],
+        "mood": ["精密", "克制"],
+        "candidate_concepts": [],
+        "concept_reviews": []
+      },
+      "segments": [],
+      "timestamps": ""
+    },
+    {
+      "id": "prm-01",
+      "type": "prompt",
+      "source_platform": "local",
+      "visual_source": "design_ui",
+      "dominant_colors": ["#09090B", "#7C3AED", "#E4E4E7"],
+      "raw": {
+        "title": "Prompt: dark_saas_hero",
+        "user_note": "暗黑微光官网风格提示词",
+        "tags": [],
+        "source_prompt": "Dark SaaS landing page hero section, obsidian #09090B canvas, subtle radial violet glow behind headline, 1px translucent hairline card borders, crisp geometric sans-serif typography, minimalist Linear aesthetic"
+      },
+      "light": {
+        "title": "暗黑紫光 SaaS 首屏风格提示词",
+        "plain_memory": "用来生成黑底淡淡紫色光晕和 1px 半透明细边卡片的 SaaS 官网首屏提示词，偏 Linear 极简科技风",
+        "tags": ["提示词", "SaaS官网", "暗黑紫光", "Linear风"],
+        "mood": ["克制", "高级感"],
+        "candidate_concepts": ["无衬线体"],
+        "concept_reviews": [],
+        "source_prompt": "Dark SaaS landing page hero section, obsidian #09090B canvas, subtle radial violet glow behind headline, 1px translucent hairline card borders, crisp geometric sans-serif typography, minimalist Linear aesthetic"
+      },
+      "segments": [],
+      "timestamps": ""
+    },
+    {
+      "id": "prm-02",
+      "type": "prompt",
+      "source_platform": "local",
+      "visual_source": "diffusion",
+      "dominant_colors": ["#DC2626", "#FACC15", "#1C1917"],
+      "raw": {
+        "title": "Prompt: riso_halftone",
+        "user_note": "孔版印刷半调网点提示词",
+        "tags": [],
+        "source_prompt": "Vintage risograph poster illustration, two-tone crimson red and warm yellow ink overprint, bold halftone dot shading for shadows, off-white textured uncoated paper grain"
+      },
+      "light": {
+        "title": "红黄双色孔版印刷半调网点插画提示词",
+        "plain_memory": "生成复古红黄双色套印海报的提示词，强调粗颗粒半调网点表现明暗和糙面纸张质感",
+        "tags": ["提示词", "孔版印刷", "复古海报", "红黄"],
+        "mood": ["复古", "手工感"],
+        "candidate_concepts": ["半调网点"],
+        "concept_reviews": [],
+        "source_prompt": "Vintage risograph poster illustration, two-tone crimson red and warm yellow ink overprint, bold halftone dot shading for shadows, off-white textured uncoated paper grain"
+      },
+      "segments": [],
+      "timestamps": ""
+    },
+    {
+      "id": "prm-03",
+      "type": "prompt",
+      "source_platform": "local",
+      "visual_source": "design_ui",
+      "dominant_colors": ["#0F172A", "#22D3EE", "#A855F7"],
+      "raw": {
+        "title": "Prompt: glass_dashboard",
+        "user_note": "磨砂毛玻璃卡片 UI 提示词",
+        "tags": [],
+        "source_prompt": "Floating glassmorphism UI dashboard cards over dark cyan and violet aurora mesh gradient, frosted acrylic blur, 1px specular top edge highlight, clean soft shadows"
+      },
+      "light": {
+        "title": "暗底极光毛玻璃仪表盘 UI 提示词",
+        "plain_memory": "生成青紫极光渐变底上悬浮半透明磨砂玻璃卡片界面的提示词，带顶部细微高光边",
+        "tags": ["提示词", "毛玻璃", "仪表盘", "青紫"],
+        "mood": ["通透", "现代"],
+        "candidate_concepts": [],
+        "concept_reviews": [],
+        "source_prompt": "Floating glassmorphism UI dashboard cards over dark cyan and violet aurora mesh gradient, frosted acrylic blur, 1px specular top edge highlight, clean soft shadows"
+      },
+      "segments": [],
+      "timestamps": ""
+    },
+    {
+      "id": "prm-04",
+      "type": "prompt",
+      "source_platform": "local",
+      "visual_source": "design_ui",
+      "dominant_colors": ["#FAFAF9", "#171717", "#E5E7EB"],
+      "raw": {
+        "title": "Prompt: swiss_editorial",
+        "user_note": "白底瑞士社论风衬线排版提示词",
+        "tags": [],
+        "source_prompt": "Minimalist Swiss editorial web layout on warm white paper canvas, strict 12-column grid, high-contrast serif display headline paired with neutral sans-serif metadata, generous whitespace"
+      },
+      "light": {
+        "title": "瑞士网格杂志风白底衬线排版提示词",
+        "plain_memory": "适合做极简设计工作室或内容官网的提示词，暖白纸感画布、大面积留白、十二栏网格配优雅衬线大标题",
+        "tags": ["提示词", "杂志风", "白底", "瑞士网格"],
+        "mood": ["优雅", "冷静"],
+        "candidate_concepts": ["衬线体"],
+        "concept_reviews": [],
+        "source_prompt": "Minimalist Swiss editorial web layout on warm white paper canvas, strict 12-column grid, high-contrast serif display headline paired with neutral sans-serif metadata, generous whitespace"
+      },
+      "segments": [],
+      "timestamps": ""
+    },
+    {
+      "id": "prm-05",
+      "type": "prompt",
+      "source_platform": "local",
+      "visual_source": "code_art",
+      "dominant_colors": ["#09090B", "#FFFFFF", "#FB923C"],
+      "raw": {
+        "title": "Prompt: kinetic_launch_motion",
+        "user_note": "快节奏动效字宣传片提示词",
+        "tags": [],
+        "source_prompt": "High-contrast kinetic typography product launch reel, pure black background, bold white sans-serif words snapping into center with crisp spring easing and directional motion blur on fast lateral swipes"
+      },
+      "light": {
+        "title": "黑底快节奏动效字发布片提示词 · 弹性弹出与运动模糊",
+        "plain_memory": "用于生成黑底白字产品发布动效片的提示词，粗体无衬线大字带弹簧节奏甩入并在横移时加方向性运动模糊",
+        "tags": ["提示词", "动效字", "发布片", "黑底"],
+        "mood": ["凌厉", "高能"],
+        "candidate_concepts": ["运动模糊", "无衬线体"],
+        "concept_reviews": [],
+        "source_prompt": "High-contrast kinetic typography product launch reel, pure black background, bold white sans-serif words snapping into center with crisp spring easing and directional motion blur on fast lateral swipes"
+      },
+      "segments": [],
+      "timestamps": ""
+    },
+    {
+      "id": "prm-06",
+      "type": "prompt",
+      "source_platform": "local",
+      "visual_source": "diffusion",
+      "dominant_colors": ["#FFFBEB", "#F97316", "#FDE047"],
+      "raw": {
+        "title": "Prompt: amber_3d_icon",
+        "user_note": "暖橙玻璃质感 3D 图标提示词",
+        "tags": [],
+        "source_prompt": "Translucent warm amber and golden glass 3D app icon floating on clean off-white studio backdrop, soft global illumination, subtle caustic reflections, Octane render aesthetic"
+      },
+      "light": {
+        "title": "暖橙金半透明玻璃 3D 图标渲染提示词",
+        "plain_memory": "生成浅白底上暖橙色和金色半透明玻璃材质 3D 图标的提示词，带柔和焦散反光",
+        "tags": ["提示词", "3D图标", "暖橙", "玻璃材质"],
+        "mood": ["温暖", "通透"],
+        "candidate_concepts": [],
+        "concept_reviews": [],
+        "source_prompt": "Translucent warm amber and golden glass 3D app icon floating on clean off-white studio backdrop, soft global illumination, subtle caustic reflections, Octane render aesthetic"
+      },
+      "segments": [],
+      "timestamps": ""
+    },
+    {
+      "id": "prm-07",
+      "type": "prompt",
+      "source_platform": "local",
+      "visual_source": "code_art",
+      "dominant_colors": ["#090514", "#D946EF", "#22D3EE"],
+      "raw": {
+        "title": "Prompt: neon_afterimages",
+        "user_note": "赛博霓虹多重残影提示词",
+        "tags": [],
+        "source_prompt": "Cyberpunk wireframe typography gliding across obsidian void, leaving five distinct neon magenta and cyan repeated silhouettes trailing behind, crisp stepped afterimages, no smooth blur"
+      },
+      "light": {
+        "title": "赛博霓虹线框字多重残影 Shader 提示词",
+        "plain_memory": "生成暗黑紫青霓虹线框字移动时身后留下一串清晰分层轮廓残影的提示词，特意避免均匀模糊",
+        "tags": ["提示词", "赛博", "霓虹", "紫青"],
+        "mood": ["迷幻", "先锋"],
+        "candidate_concepts": ["多重残影"],
+        "concept_reviews": [],
+        "source_prompt": "Cyberpunk wireframe typography gliding across obsidian void, leaving five distinct neon magenta and cyan repeated silhouettes trailing behind, crisp stepped afterimages, no smooth blur"
+      },
+      "segments": [],
+      "timestamps": ""
+    },
+    {
+      "id": "prm-08",
+      "type": "prompt",
+      "source_platform": "local",
+      "visual_source": "photo_real",
+      "dominant_colors": ["#14532D", "#F59E0B", "#1F2937"],
+      "raw": {
+        "title": "Prompt: film_35mm_grade",
+        "user_note": "35mm 复古胶片调色提示词",
+        "tags": [],
+        "source_prompt": "35mm analog film street photography aesthetic, muted emerald shadows, warm tungsten highlight halation, fine organic film grain, cinematic natural contrast"
+      },
+      "light": {
+        "title": "35mm 复古胶片电影感调色摄影提示词",
+        "plain_memory": "生成暗部偏墨绿、高光带暖钨丝晕染和细腻自然胶片颗粒的街头电影感照片提示词",
+        "tags": ["提示词", "胶片", "电影感", "颗粒"],
+        "mood": ["怀旧", "温暖"],
+        "candidate_concepts": [],
+        "concept_reviews": [],
+        "source_prompt": "35mm analog film street photography aesthetic, muted emerald shadows, warm tungsten highlight halation, fine organic film grain, cinematic natural contrast"
+      },
+      "segments": [],
+      "timestamps": ""
+    },
+    {
+      "id": "prm-09",
+      "type": "prompt",
+      "source_platform": "local",
+      "visual_source": "design_ui",
+      "dominant_colors": ["#0B1120", "#06B6D4", "#6366F1"],
+      "raw": {
+        "title": "Prompt: isometric_cloud",
+        "user_note": "深蓝等距技术架构图提示词",
+        "tags": [],
+        "source_prompt": "Isometric 3D cloud infrastructure diagram on deep navy #0B1120 canvas, glowing cyan circuit pathways connecting modular dark glass server nodes, clean technical illustration"
+      },
+      "light": {
+        "title": "深蓝发光管线等距 3D 技术架构图提示词",
+        "plain_memory": "用来生成深蓝底青色发光电路和立体服务器模块的技术架构插画提示词",
+        "tags": ["提示词", "架构图", "等距3D", "深蓝"],
+        "mood": ["精密", "清晰"],
+        "candidate_concepts": [],
+        "concept_reviews": [],
+        "source_prompt": "Isometric 3D cloud infrastructure diagram on deep navy #0B1120 canvas, glowing cyan circuit pathways connecting modular dark glass server nodes, clean technical illustration"
+      },
+      "segments": [],
+      "timestamps": ""
+    },
+    {
+      "id": "prm-10",
+      "type": "prompt",
+      "source_platform": "local",
+      "visual_source": "photo_real",
+      "dominant_colors": ["#ECFDF5", "#15803D", "#F5F5F4"],
+      "raw": {
+        "title": "Prompt: botanical_packaging",
+        "user_note": "绿色植物包装自然光影提示词",
+        "tags": [],
+        "source_prompt": "Minimalist matte sage green ceramic skincare bottle on raw linen stone surface, dappled morning window leaf shadows, calm organic editorial product photography"
+      },
+      "light": {
+        "title": "鼠尾草绿极简护肤品自然光影摄影提示词",
+        "plain_memory": "生成浅绿陶瓷瓶摆在亚麻石材上、清晨树叶斑驳光影的天然极简产品摄影提示词",
+        "tags": ["提示词", "包装设计", "自然光", "绿色"],
+        "mood": ["舒缓", "有机"],
+        "candidate_concepts": [],
+        "concept_reviews": [],
+        "source_prompt": "Minimalist matte sage green ceramic skincare bottle on raw linen stone surface, dappled morning window leaf shadows, calm organic editorial product photography"
+      },
+      "segments": [],
+      "timestamps": ""
+    },
+    {
+      "id": "prm-11",
+      "type": "prompt",
+      "source_platform": "local",
+      "visual_source": "diffusion",
+      "dominant_colors": ["#09090B", "#84CC16", "#E4E4E7"],
+      "raw": {
+        "title": "Prompt: y2k_chrome_type",
+        "user_note": "千禧液态铬银酸绿海报提示词",
+        "tags": [],
+        "source_prompt": "Retro Y2K poster design, molten liquid chrome silver 3D typography floating in pitch black void, sharp acid lime green wireframe accents, futuristic glossy reflections"
+      },
+      "light": {
+        "title": "Y2K 千禧液态铬银与酸绿线条海报提示词",
+        "plain_memory": "生成黑底液态金属银色立体字配荧光酸绿色线框装饰的千禧复古风海报提示词",
+        "tags": ["提示词", "Y2K", "液态金属", "复古海报"],
+        "mood": ["先锋", "炫酷"],
+        "candidate_concepts": [],
+        "concept_reviews": [],
+        "source_prompt": "Retro Y2K poster design, molten liquid chrome silver 3D typography floating in pitch black void, sharp acid lime green wireframe accents, futuristic glossy reflections"
+      },
+      "segments": [],
+      "timestamps": ""
+    },
+    {
+      "id": "prm-12",
+      "type": "prompt",
+      "source_platform": "local",
+      "visual_source": "design_ui",
+      "dominant_colors": ["#141418", "#F59E0B", "#A1A1AA"],
+      "raw": {
+        "title": "Prompt: dark_bento_dots",
+        "user_note": "深灰点阵底纹 Bento 网格提示词",
+        "tags": [],
+        "source_prompt": "Modern AI product feature section in dark charcoal bento grid tiles, subtle evenly spaced dot grid background surface, warm amber accent icons, refined micro-borders"
+      },
+      "light": {
+        "title": "暗灰点阵底纹与暖橙图标 Bento 功能网格提示词",
+        "plain_memory": "用来做 AI 产品官网功能区的提示词，深炭灰 Bento 格子卡片叠细小等距点阵底纹和暖橙色高亮图标",
+        "tags": ["提示词", "Bento", "点阵", "暗灰暖橙"],
+        "mood": ["有序", "现代"],
+        "candidate_concepts": ["点阵背景"],
+        "concept_reviews": [],
+        "source_prompt": "Modern AI product feature section in dark charcoal bento grid tiles, subtle evenly spaced dot grid background surface, warm amber accent icons, refined micro-borders"
+      },
+      "segments": [],
+      "timestamps": ""
+    }
+  ]
+}

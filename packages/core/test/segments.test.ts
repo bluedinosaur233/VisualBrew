@@ -82,6 +82,37 @@ test('two marks on one local timeline survive renames, rebuilds and concurrent c
   assert.equal(fs.readFileSync(original, 'utf8'), 'keep original');
 });
 
+test('timed legacy notes cannot supply context for a different moment', async t => {
+  const { core } = setup(t);
+  const timestamps = '00:02–00:06 柠檬色\n00:10–00:12 卡片旋转\n手稿 1920:1080';
+  const { card } = await core.add({ type: 'video', title: '产品展示', timestamps });
+  const id = card.frontmatter.id;
+  await core.update(id, { duration_sec: 30 });
+  const saved = await core.changeSegment(id, {
+    action: 'add', draft: { start_ms: 14000, end_ms: 17000, note: '沙漠', tags: ['风景'] },
+  });
+  const verify = () => {
+    assert.deepEqual(core.search({ q: '柠檬色 卡片旋转' }), []);
+    assert.deepEqual(core.search({ q: '沙漠 卡片旋转' }), []);
+    assert.deepEqual(core.search({ tag: '风景', q: '产品展示' })[0]?.segment_matches?.map(s => s.id),
+      [saved.card.segments[0].id]);
+    assert.deepEqual(core.search({ tag: '风景', q: '卡片旋转' }), []);
+    assert.equal(core.search({ q: '00:02–00:06' })[0].segment_matches?.[0].note, '柠檬色');
+    assert.equal(core.search({ q: '产品展示 卡片旋转' })[0].segment_matches?.[0].range, '00:10-00:12');
+    assert.equal(core.search({ q: '手稿 沙漠' })[0].segment_matches?.[0].id, saved.card.segments[0].id);
+    assert.equal(core.get(id).card.timestamps, timestamps);
+  };
+  verify();
+  core.close();
+  const db = new DatabaseSync(getLibraryIndexDbPath(core.libraryPath));
+  db.exec("UPDATE meta SET value = '1' WHERE key = 'schema_version'");
+  db.prepare('UPDATE cards SET timestamps_text = ? WHERE id = ?').run(timestamps, id);
+  db.close();
+  verify();
+  core.syncIndex({ full: true });
+  verify();
+});
+
 test('reject invalid ranges and non-video cards, allow a bare mark up to the final millisecond', async t => {
   const { core } = setup(t);
   const nonVideo = await core.add({ type: 'prompt', title: 'test' });

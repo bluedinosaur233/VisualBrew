@@ -503,8 +503,16 @@ export async function runCli(argv: string[]): Promise<number> {
           if (!segmentId) throw new VisualBrewError('INVALID_ARGUMENT', 'Expected a segment ID.');
           const ref = core.resolveSegment(cardId, segmentId);
           if (asJson) printJson(ref);
-          else process.stdout.write([cardId, ref.title, formatSegment(ref.segment),
-            ref.original ?? '原件缺失'].join('\n') + '\n');
+          else {
+            const conceptLine = ref.concepts.length
+              ? '概念: ' + ref.concepts.map((c) => `${c.zh} (${c.id} · ${c.kind === 'standard' ? '通行术语' : '描述性说法'})`).join(' / ')
+              : null;
+            process.stdout.write(
+              [cardId, ref.title, formatSegment(ref.segment), conceptLine, ref.original ?? '原件缺失']
+                .filter(Boolean)
+                .join('\n') + '\n'
+            );
+          }
           return 0;
         }
         const record = core.get(cardId);
@@ -663,6 +671,7 @@ export async function runCli(argv: string[]): Promise<number> {
           tag: getFlag(parsed, 'tag'),
           platform: getFlag(parsed, 'platform') as SourcePlatform | undefined,
           sort: getFlag(parsed, 'sort') as
+            | 'relevance'
             | 'updated_desc'
             | 'created_desc'
             | 'created_asc'

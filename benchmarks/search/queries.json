@@ -1,0 +1,441 @@
+{
+  "version": 1,
+  "description": "Natural-language, bilingual, and negative benchmark queries split into dev (for failure diagnosis), holdout (unseen during tuning, >= 20 answerable queries), negatives (unanswerable + rejected-concept checks), and bilingual_triplets (colloquial vs zh term vs en term).",
+  "dev": [
+    {
+      "id": "dev-seg-01",
+      "target_kind": "segment",
+      "category": "colloquial_motion",
+      "query": "最后镜头拉远看到一堆卡片",
+      "acceptable_cards": ["vid-01"],
+      "acceptable_segments": [{ "card_id": "vid-01", "start_ms": 37000, "end_ms": 42000 }]
+    },
+    {
+      "id": "dev-seg-02",
+      "target_kind": "segment",
+      "category": "colloquial_motion",
+      "query": "图标往中间聚拢收起来的动画",
+      "acceptable_cards": ["vid-01"],
+      "acceptable_segments": [{ "card_id": "vid-01", "start_ms": 16125, "end_ms": 20000 }]
+    },
+    {
+      "id": "dev-seg-03",
+      "target_kind": "segment",
+      "category": "term_en",
+      "query": "Dolly Out perspective hardware",
+      "acceptable_cards": ["vid-02"],
+      "acceptable_segments": [{ "card_id": "vid-02", "start_ms": 8000, "end_ms": 14000 }]
+    },
+    {
+      "id": "dev-seg-04",
+      "target_kind": "segment",
+      "category": "colloquial_motion",
+      "query": "圆形图案直接接上切到下一个画面",
+      "acceptable_cards": ["vid-06"],
+      "acceptable_segments": [{ "card_id": "vid-06", "start_ms": 4000, "end_ms": 7000 }]
+    },
+    {
+      "id": "dev-seg-05",
+      "target_kind": "segment",
+      "category": "colloquial_motion",
+      "query": "移动的时候后面拖着一串清晰重影",
+      "acceptable_cards": ["vid-09"],
+      "acceptable_segments": [{ "card_id": "vid-09", "start_ms": 7000, "end_ms": 12000 }]
+    },
+    {
+      "id": "dev-seg-06",
+      "target_kind": "segment",
+      "category": "colloquial_motion",
+      "query": "白底上拖卡片会自动吸附对齐",
+      "acceptable_cards": ["vid-12"],
+      "acceptable_segments": [{ "card_id": "vid-12", "start_ms": 6000, "end_ms": 11000 }]
+    },
+    {
+      "id": "dev-card-01",
+      "target_kind": "card",
+      "category": "color_purpose",
+      "query": "黑底紫光适合做 SaaS 官网首屏",
+      "acceptable_cards": ["web-01", "prm-01"]
+    },
+    {
+      "id": "dev-card-02",
+      "target_kind": "card",
+      "category": "style_color",
+      "query": "浅色白底杂志风大号衬线标题",
+      "acceptable_cards": ["web-03", "img-04", "prm-04"]
+    },
+    {
+      "id": "dev-card-03",
+      "target_kind": "card",
+      "category": "style_color",
+      "query": "红黄复古印刷网点海报",
+      "acceptable_cards": ["img-01", "prm-02", "vid-18"]
+    },
+    {
+      "id": "dev-card-04",
+      "target_kind": "card",
+      "category": "material_color",
+      "query": "紫青极光渐变背景的磨砂玻璃卡片",
+      "acceptable_cards": ["web-11", "img-07", "prm-03"]
+    },
+    {
+      "id": "dev-card-05",
+      "target_kind": "card",
+      "category": "purpose",
+      "query": "三栏价格对比表中间有紫色高亮边",
+      "acceptable_cards": ["web-05"]
+    },
+    {
+      "id": "dev-card-06",
+      "target_kind": "card",
+      "category": "filter_combo",
+      "query": "等距点阵画布背景",
+      "filters": { "type": "web", "color": "blue" },
+      "acceptable_cards": ["web-09"]
+    }
+  ],
+  "holdout": [
+    {
+      "id": "ho-seg-01",
+      "target_kind": "segment",
+      "category": "colloquial_paraphrase",
+      "query": "结尾画面缩成一小块周围冒出好多窗口",
+      "acceptable_cards": ["vid-01"],
+      "acceptable_segments": [{ "card_id": "vid-01", "start_ms": 37000, "end_ms": 42000 }]
+    },
+    {
+      "id": "ho-seg-02",
+      "target_kind": "segment",
+      "category": "colloquial_motion",
+      "query": "三脚架不动缩短焦距把前景背景一起缩小的实拍",
+      "acceptable_cards": ["vid-03"],
+      "acceptable_segments": [{ "card_id": "vid-03", "start_ms": 12000, "end_ms": 17000 }]
+    },
+    {
+      "id": "ho-seg-03",
+      "target_kind": "segment",
+      "category": "colloquial_motion",
+      "query": "几张卡片错开时间各自独立缩放进场",
+      "acceptable_cards": ["vid-04"],
+      "acceptable_segments": [{ "card_id": "vid-04", "start_ms": 5000, "end_ms": 10000 }]
+    },
+    {
+      "id": "ho-seg-04",
+      "target_kind": "segment",
+      "category": "colloquial_motion",
+      "query": "城市夜景和界面叠在一起淡出淡入",
+      "acceptable_cards": ["vid-07"],
+      "acceptable_segments": [{ "card_id": "vid-07", "start_ms": 9000, "end_ms": 13000 }]
+    },
+    {
+      "id": "ho-seg-05",
+      "target_kind": "segment",
+      "category": "colloquial_motion",
+      "query": "白色大字高速横向甩出来急停带方向拖影",
+      "acceptable_cards": ["vid-08"],
+      "acceptable_segments": [{ "card_id": "vid-08", "start_ms": 3000, "end_ms": 6000 }]
+    },
+    {
+      "id": "ho-seg-06",
+      "target_kind": "segment",
+      "category": "colloquial_motion",
+      "query": "鼠标划过卡片边框亮起紫色微光",
+      "acceptable_cards": ["vid-10"],
+      "acceptable_segments": [{ "card_id": "vid-10", "start_ms": 18000, "end_ms": 22000 }]
+    },
+    {
+      "id": "ho-seg-07",
+      "target_kind": "segment",
+      "category": "colloquial_motion",
+      "query": "快捷键弹出来的搜索命令框带弹性",
+      "acceptable_cards": ["vid-11"],
+      "acceptable_segments": [{ "card_id": "vid-11", "start_ms": 2000, "end_ms": 6000 }]
+    },
+    {
+      "id": "ho-seg-08",
+      "target_kind": "segment",
+      "category": "colloquial_motion",
+      "query": "老式显示器荧光绿文字逐行打出来",
+      "acceptable_cards": ["vid-15"],
+      "acceptable_segments": [{ "card_id": "vid-15", "start_ms": 2000, "end_ms": 5500 }]
+    },
+    {
+      "id": "ho-seg-09",
+      "target_kind": "segment",
+      "category": "colloquial_motion",
+      "query": "点完按钮变成绿色打勾完成的微交互",
+      "acceptable_cards": ["vid-16"],
+      "acceptable_segments": [{ "card_id": "vid-16", "start_ms": 10000, "end_ms": 14000 }]
+    },
+    {
+      "id": "ho-seg-10",
+      "target_kind": "segment",
+      "category": "colloquial_motion",
+      "query": "无人机往后飞慢慢露出整片海岸建筑",
+      "acceptable_cards": ["vid-17"],
+      "acceptable_segments": [{ "card_id": "vid-17", "start_ms": 12000, "end_ms": 18000 }]
+    },
+    {
+      "id": "ho-card-01",
+      "target_kind": "card",
+      "category": "purpose_color",
+      "query": "暗灰背景配暖橙图标的格子功能展示页",
+      "acceptable_cards": ["web-06", "prm-12"]
+    },
+    {
+      "id": "ho-card-02",
+      "target_kind": "card",
+      "category": "color_style",
+      "query": "黑底青色代码框开发者工具落地页",
+      "acceptable_cards": ["web-02"]
+    },
+    {
+      "id": "ho-card-03",
+      "target_kind": "card",
+      "category": "purpose",
+      "query": "左目录中正文右大纲的清爽白底技术文档站",
+      "acceptable_cards": ["web-14"]
+    },
+    {
+      "id": "ho-card-04",
+      "target_kind": "card",
+      "category": "material_color",
+      "query": "浅米白背景暖橙金色半透明玻璃球渲染",
+      "acceptable_cards": ["img-05", "prm-06"]
+    },
+    {
+      "id": "ho-card-05",
+      "target_kind": "card",
+      "category": "style_color",
+      "query": "哑光绿色护肤品包装自然树影实拍",
+      "acceptable_cards": ["img-06", "prm-10"]
+    },
+    {
+      "id": "ho-card-06",
+      "target_kind": "card",
+      "category": "synonym_en",
+      "query": "dark blue isometric cloud architecture glowing pipes",
+      "acceptable_cards": ["img-10", "prm-09"]
+    },
+    {
+      "id": "ho-card-07",
+      "target_kind": "card",
+      "category": "color_texture",
+      "query": "黑白粗颗粒 35mm 胶片街头摄影",
+      "acceptable_cards": ["img-09"]
+    },
+    {
+      "id": "ho-card-08",
+      "target_kind": "card",
+      "category": "color_style",
+      "query": "黑底翠绿色三维粒子随滚动变化的交互网站",
+      "acceptable_cards": ["web-07"]
+    },
+    {
+      "id": "ho-card-09",
+      "target_kind": "card",
+      "category": "purpose_style",
+      "query": "白灰背景带等距点阵预览框的紫色按钮组件库",
+      "acceptable_cards": ["web-16"]
+    },
+    {
+      "id": "ho-card-10",
+      "target_kind": "card",
+      "category": "color_style",
+      "query": "紫橙蓝弥散光斑的科技大会主视觉海报",
+      "acceptable_cards": ["img-12"]
+    },
+    {
+      "id": "ho-card-11",
+      "target_kind": "card",
+      "category": "color_style",
+      "query": "黑底银色液态金属立体字配酸绿线条的复古海报",
+      "acceptable_cards": ["prm-11"]
+    },
+    {
+      "id": "ho-card-12",
+      "target_kind": "card",
+      "category": "filter_combo",
+      "query": "半透明磨砂玻璃",
+      "filters": { "type": "video" },
+      "acceptable_cards": ["vid-14"]
+    },
+    {
+      "id": "ho-card-13",
+      "target_kind": "card",
+      "category": "filter_combo",
+      "query": "衬线大标题优雅留白",
+      "filters": { "type": "web", "color": "yellow" },
+      "acceptable_cards": ["web-12"]
+    },
+    {
+      "id": "ho-card-14",
+      "target_kind": "card",
+      "category": "purpose_color",
+      "query": "深蓝后台看板青绿折线数据图表",
+      "acceptable_cards": ["web-10"]
+    }
+  ],
+  "negatives": [
+    {
+      "id": "neg-01",
+      "kind": "unanswerable",
+      "query": "水墨山水国风毛笔书法卷轴",
+      "reason": "库中没有任何水墨国风书法素材"
+    },
+    {
+      "id": "neg-02",
+      "kind": "unanswerable",
+      "query": "黏土定格动画粉色小熊烘焙厨房",
+      "reason": "库中没有任何黏土定格卡通素材"
+    },
+    {
+      "id": "neg-03",
+      "kind": "unanswerable",
+      "query": "长曝光夜景高速公路车轨光绘",
+      "reason": "库中没有任何车轨光绘素材"
+    },
+    {
+      "id": "neg-04",
+      "kind": "unanswerable",
+      "query": "日系二次元樱花校园水彩插画",
+      "reason": "库中没有任何二次元水彩插画"
+    },
+    {
+      "id": "neg-05",
+      "kind": "unanswerable",
+      "query": "手绘铅笔素描漫画分镜草稿",
+      "reason": "库中没有任何铅笔素描漫画"
+    },
+    {
+      "id": "neg-06",
+      "kind": "unanswerable",
+      "query": "baroque oil painting golden cathedral fresco",
+      "reason": "库中没有任何巴洛克油画壁画"
+    },
+    {
+      "id": "neg-rejected-dolly",
+      "kind": "rejected_concept",
+      "query": "Dolly Out",
+      "forbidden_concept_cards": ["vid-05", "vid-03", "vid-01"],
+      "reason": "vid-05 用户已驳回 camera.dolly-out，vid-03 是 Zoom Out，vid-01 只有后拉观感，均不可作为 camera.dolly-out 概念命中"
+    },
+    {
+      "id": "neg-serif-vs-sans",
+      "kind": "distinct_term",
+      "query": "Serif",
+      "forbidden_concept_cards": ["web-01", "web-02", "web-04", "web-09", "vid-06", "vid-08"],
+      "reason": "查询 Serif 不得误命中 Sans-serif / 无衬线体卡片"
+    }
+  ],
+  "bilingual_triplets": [
+    {
+      "concept_id": "camera.pull-back-look",
+      "kind": "descriptive",
+      "plain": "界面缩小、周围出现更多卡片",
+      "zh": "后拉观感",
+      "en": "Pull-back impression",
+      "expected_concept_cards": ["vid-01", "vid-05"],
+      "excluded_concept_cards": ["vid-02", "vid-03", "vid-04", "vid-17"]
+    },
+    {
+      "concept_id": "camera.dolly-out",
+      "kind": "standard",
+      "plain": "机位后移",
+      "zh": "镜头后拉",
+      "en": "Dolly Out",
+      "expected_concept_cards": ["vid-02", "vid-17"],
+      "excluded_concept_cards": ["vid-01", "vid-03", "vid-04", "vid-05"]
+    },
+    {
+      "concept_id": "camera.zoom-out",
+      "kind": "standard",
+      "plain": "缩短焦距",
+      "zh": "变焦拉远",
+      "en": "Zoom Out",
+      "expected_concept_cards": ["vid-03"],
+      "excluded_concept_cards": ["vid-01", "vid-02", "vid-05", "vid-17"]
+    },
+    {
+      "concept_id": "effect.layered-scaling",
+      "kind": "descriptive",
+      "plain": "图层分别缩放",
+      "zh": "分层缩放",
+      "en": "Layered scaling",
+      "expected_concept_cards": ["vid-04"],
+      "excluded_concept_cards": ["vid-01", "vid-02", "vid-03"]
+    },
+    {
+      "concept_id": "transition.graphic-match",
+      "kind": "standard",
+      "plain": "形状匹配剪辑",
+      "zh": "图形匹配剪辑",
+      "en": "Graphic Match",
+      "expected_concept_cards": ["vid-06"],
+      "excluded_concept_cards": ["vid-07"]
+    },
+    {
+      "concept_id": "transition.dissolve",
+      "kind": "standard",
+      "plain": "两幅画面交叠淡入淡出",
+      "zh": "叠化",
+      "en": "Dissolve",
+      "expected_concept_cards": ["vid-07"],
+      "excluded_concept_cards": ["vid-06"]
+    },
+    {
+      "concept_id": "effect.motion-blur",
+      "kind": "standard",
+      "plain": "沿运动方向拖影",
+      "zh": "运动模糊",
+      "en": "Motion Blur",
+      "expected_concept_cards": ["vid-08", "prm-05"],
+      "excluded_concept_cards": ["vid-09", "prm-07"]
+    },
+    {
+      "concept_id": "effect.afterimages",
+      "kind": "descriptive",
+      "plain": "一串重叠的轮廓",
+      "zh": "多重残影",
+      "en": "Repeated silhouettes",
+      "expected_concept_cards": ["vid-09", "prm-07"],
+      "excluded_concept_cards": ["vid-08", "prm-05"]
+    },
+    {
+      "concept_id": "style.halftone",
+      "kind": "standard",
+      "plain": "网点表现明暗",
+      "zh": "半调网点",
+      "en": "Halftone",
+      "expected_concept_cards": ["vid-18", "web-08", "img-01", "prm-02"],
+      "excluded_concept_cards": ["web-01", "web-09", "web-16", "img-02", "prm-12"]
+    },
+    {
+      "concept_id": "style.dot-grid",
+      "kind": "descriptive",
+      "plain": "等距点阵背景",
+      "zh": "点阵背景",
+      "en": "Dot grid background",
+      "expected_concept_cards": ["vid-12", "web-01", "web-09", "web-16", "img-02", "prm-12"],
+      "excluded_concept_cards": ["vid-18", "web-08", "img-01", "prm-02"]
+    },
+    {
+      "concept_id": "type.serif",
+      "kind": "standard",
+      "plain": "笔画末端有小脚",
+      "zh": "衬线体",
+      "en": "Serif",
+      "expected_concept_cards": ["vid-18", "web-03", "web-12", "img-04", "img-11", "prm-04"],
+      "excluded_concept_cards": ["vid-06", "vid-08", "web-01", "web-02", "web-04", "web-09"]
+    },
+    {
+      "concept_id": "type.sans-serif",
+      "kind": "standard",
+      "plain": "笔画末端没有衬线",
+      "zh": "无衬线体",
+      "en": "Sans-serif",
+      "expected_concept_cards": ["vid-06", "vid-08", "vid-10", "vid-11", "vid-16", "web-01", "web-02", "web-04", "web-05", "web-06", "web-09", "web-10", "web-13", "web-14", "web-16", "img-02", "img-10", "img-12", "img-13", "prm-01", "prm-05"],
+      "excluded_concept_cards": ["web-03", "web-12", "img-04", "img-11", "prm-04"]
+    }
+  ]
+}

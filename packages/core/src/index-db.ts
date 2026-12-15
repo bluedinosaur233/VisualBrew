@@ -7,6 +7,7 @@ import type {
   CardSummary,
   CardType,
   ColorFamily,
+  ConceptReview,
   MediaJob,
   MediaStepName,
   MediaStepStatus,
@@ -19,9 +20,10 @@ import type {
   VisualSource,
 } from './types.js';
 import { normalizeColorFamily } from './colors.js';
-import { resolveVisualTerm } from './visual-terms.js';
 import { parseCardMarkdown } from './card-markdown.js';
+import { rankSearchCandidates, type SearchableCardRow } from './search.js';
 import { videoPositions } from './segments.js';
+import { splitTimestampNotes } from './timestamps.js';
 import { getMediaStateSummary, readMediaJob } from './media-job.js';
 import {
   ensureLibraryStructure,
@@ -30,7 +32,7 @@ import {
   resolveCardMediaPaths,
 } from './paths.js';
 
-const SCHEMA_VERSION = '1';
+const SCHEMA_VERSION = '2';
 
 interface CardDbRow {
   id: string;
@@ -51,6 +53,7 @@ interface CardDbRow {
   tags_json: string;
   mood_json: string;
   candidate_concepts_json: string;
+  concept_reviews_json: string;
   user_note: string;
   plain_memory: string;
   has_source_prompt: number;
@@ -125,6 +128,7 @@ export class IndexDatabase {
         tags_json TEXT NOT NULL,
         mood_json TEXT NOT NULL,
         candidate_concepts_json TEXT NOT NULL DEFAULT '[]',
+        concept_reviews_json TEXT NOT NULL DEFAULT '[]',
         user_note TEXT NOT NULL,
         plain_memory TEXT NOT NULL,
         has_source_prompt INTEGER NOT NULL,
@@ -174,10 +178,16 @@ export class IndexDatabase {
         "ALTER TABLE cards ADD COLUMN candidate_concepts_json TEXT NOT NULL DEFAULT '[]';"
       );
     }
-    if (!cols.some(c => c.name === 'positions_json')) {
+    const hasConceptReviews = cols.some((c) => c.name === 'concept_reviews_json');
+    if (!hasConceptReviews) {
+      db.exec(
+        "ALTER TABLE cards ADD COLUMN concept_reviews_json TEXT NOT NULL DEFAULT '[]';"
+      );
+      db.exec('UPDATE cards SET card_mtime_ms = 0;');
+    }
+    const hasPositions = cols.some(c => c.name === 'positions_json');
+    if (!hasPositions) {
       db.exec("ALTER TABLE cards ADD COLUMN positions_json TEXT NOT NULL DEFAULT '[]';");
-      // Pick up legacy timecodes on the next sync without rewriting card.md.
-      db.exec("UPDATE cards SET card_mtime_ms = 0 WHERE type = 'video'");
     }
     db.exec(
       'CREATE INDEX IF NOT EXISTS idx_cards_visual_source ON cards(visual_source);'
@@ -186,7 +196,11 @@ export class IndexDatabase {
     const row = db
       .prepare('SELECT value FROM meta WHERE key = ?')
       .get('schema_version') as { value: string } | undefined;
-    if (!row) {
+    // Refresh legacy timecodes and remove timed notes from card-wide text.
+    if (!hasPositions || row?.value === '1') {
+      db.exec("UPDATE cards SET card_mtime_ms = 0 WHERE type = 'video'");
+    }
+    if (!row || row.value === '1') {
       db.prepare('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)').run(
         'schema_version',
         SCHEMA_VERSION
@@ -219,6 +233,9 @@ export class IndexDatabase {
       .trim();
 
     const mediaSummary = getMediaStateSummary(mediaJob);
+    // Only untimed notes describe the whole card. Each timed line has its own
+    // search position, just like a saved segment.
+    const notes = fm.type === 'video' ? splitTimestampNotes(doc.timestamps) : null;
 
     db.exec('BEGIN IMMEDIATE');
     try {
@@ -226,7 +243,7 @@ export class IndexDatabase {
         INSERT OR REPLACE INTO cards (
           id, title, type, visual_source, video_mode, clip_range, status, source_url, source_platform,
           created_at, updated_at, revision, duration_sec,
-          dominant_colors_json, color_families_json, tags_json, mood_json, candidate_concepts_json,
+          dominant_colors_json, color_families_json, tags_json, mood_json, candidate_concepts_json, concept_reviews_json,
           user_note, plain_memory, has_source_prompt, has_vibe_recipe,
           source_prompt, vibe_recipe, timestamps_text, positions_json, extra_body,
           recipe_hash, card_mtime_ms, card_content_hash,
@@ -234,7 +251,7 @@ export class IndexDatabase {
         ) VALUES (
           ?, ?, ?, ?, ?, ?, ?, ?, ?,
           ?, ?, ?, ?,
-          ?, ?, ?, ?, ?,
+          ?, ?, ?, ?, ?, ?,
           ?, ?, ?, ?,
           ?, ?, ?, ?, ?,
           ?, ?, ?,
@@ -259,14 +276,15 @@ export class IndexDatabase {
         JSON.stringify(fm.tags),
         JSON.stringify(fm.mood),
         JSON.stringify(fm.candidate_concepts),
+        JSON.stringify(fm.concept_reviews),
         fm.user_note,
         fm.plain_memory,
         fm.has_source_prompt ? 1 : 0,
         fm.has_vibe_recipe ? 1 : 0,
         doc.source_prompt,
         doc.vibe_recipe,
-        doc.timestamps,
-        JSON.stringify(videoPositions(doc, mediaJob)),
+        notes?.untimed ?? doc.timestamps,
+        JSON.stringify(notes ? videoPositions(doc, mediaJob, notes.chips) : []),
         extraBody,
         doc.recipe_hash,
         cardMtimeMs,
@@ -616,117 +634,47 @@ export class IndexDatabase {
       .prepare(`SELECT c.* FROM cards c ${whereSql} ${orderSql}`)
       .all(...params) as unknown as CardDbRow[];
 
-    const queryTokens = (options.q ?? '')
-      .trim()
-      .split(/\s+/)
-      .map((t) => t.trim().toLowerCase())
-      .filter((t) => t.length > 0);
-
-    const term = resolveVisualTerm(options.q ?? '');
-    const scored: Array<{
-      row: CardDbRow; score: number; conceptLabel?: string; matches?: SegmentMatch[];
-    }> = [];
-
-    for (const row of rows) {
-      if (queryTokens.length === 0 && !options.tag) {
-        scored.push({ row, score: 1 });
-        continue;
-      }
-      const tag = options.tag?.trim().toLowerCase();
-      const cardTagged = tag && (JSON.parse(row.tags_json) as string[]).some(t => t.toLowerCase() === tag);
-      const positions = (JSON.parse(row.positions_json) as SegmentMatch[]).map(segment => ({
-        segment,
-        tagged: tag && segment.tags.some(t => t.toLowerCase() === tag),
-        text: [segment.id, segment.note, segment.borrow, segment.avoid, ...segment.tags, segment.range]
-          .join('\n').toLowerCase(),
-      }));
-
-      const titleL = row.title.toLowerCase();
-      const plainL = row.plain_memory.toLowerCase();
-      const noteL = row.user_note.toLowerCase();
-      const tagsL = row.tags_json.toLowerCase();
-      const moodL = row.mood_json.toLowerCase();
-      // Match a complete term before whitespace splitting (e.g. "Dolly Out").
-      // Substrings like "serif" inside "sans-serif" are not concept matches.
-      const conceptLabel = term
-        ? (JSON.parse(row.candidate_concepts_json) as string[]).find(
-            label => resolveVisualTerm(label)?.id === term.id
-          )
-        : undefined;
-      const conceptsL = term ? '' : row.candidate_concepts_json.toLowerCase();
-      const recipeL = row.vibe_recipe.toLowerCase();
-      const promptL = row.source_prompt.toLowerCase();
-      const tsL = row.timestamps_text.toLowerCase();
-      const extraL = row.extra_body.toLowerCase();
-      const urlL = (row.source_url ?? '').toLowerCase();
-      const idL = row.id.toLowerCase();
-      const colorFamilies = JSON.parse(row.color_families_json) as ColorFamily[];
-
-      let totalScore = 0;
-      const required: string[] = [];
-
-      for (const token of queryTokens) {
-        let tokenScore = 0;
-        if (titleL.includes(token)) tokenScore += 12;
-        if (tagsL.includes(token)) tokenScore += 10;
-        if (plainL.includes(token)) tokenScore += 9;
-        if (noteL.includes(token)) tokenScore += 8;
-        if (moodL.includes(token)) tokenScore += 7;
-        if (conceptLabel || conceptsL.includes(token)) tokenScore += 6;
-        if (recipeL.includes(token)) tokenScore += 6;
-        if (promptL.includes(token)) tokenScore += 5;
-        if (tsL.includes(token)) tokenScore += 4;
-        if (extraL.includes(token)) tokenScore += 3;
-        if (urlL.includes(token) || idL.includes(token)) tokenScore += 2;
-
-        // Also allow natural language color terms (e.g. "紫" / "purple" / "黑底") to match color_families
-        const maybeColor = normalizeColorFamily(token);
-        if (maybeColor && colorFamilies.includes(maybeColor)) {
-          tokenScore += 5;
-        }
-
-        // Handle compound CJK descriptive terms like "紫光" matching "紫色光晕" when all chars appear close in plain_memory/vibe_recipe
-        if (tokenScore === 0 && token.length >= 2 && /[\u4e00-\u9fff]/.test(token)) {
-          const chars = Array.from(token);
-          const combined = `${titleL}\n${plainL}\n${noteL}\n${tagsL}\n${conceptsL}\n${recipeL}\n${tsL}`;
-          if (chars.every((ch) => combined.includes(ch))) {
-            tokenScore += 2;
-          }
-        }
-
-        if (tokenScore === 0) required.push(token);
-        totalScore += tokenScore;
-      }
-
-      // Card context may satisfy some tokens. The rest must occur together
-      // on one mark, never across two unrelated moments in a long video.
-      const matches = positions.filter(({ text, tagged }) =>
-        (!tag || cardTagged || tagged) && required.every(token => text.includes(token)) &&
-        (tagged || queryTokens.some(token => text.includes(token)))
-      ).map(p => p.segment);
-      if (matches.length || (!required.length && (!tag || cardTagged))) {
-        const bonus = matches.length ? 10 * Math.max(1, required.length) : 0;
-        scored.push({ row, score: totalScore + bonus, conceptLabel, matches });
-      }
+    interface IndexedSearchRow extends SearchableCardRow {
+      dbRow: CardDbRow;
     }
 
-    if (queryTokens.length > 0 && (!options.sort || options.sort === 'relevance')) {
-      scored.sort((a, b) => {
-        if (b.score !== a.score) return b.score - a.score;
-        return b.row.updated_at.localeCompare(a.row.updated_at);
-      });
-    }
+    const candidates: IndexedSearchRow[] = rows.map((row) => ({
+      dbRow: row,
+      id: row.id,
+      title: row.title,
+      type: row.type,
+      status: row.status,
+      updated_at: row.updated_at,
+      source_url: row.source_url,
+      color_families: JSON.parse(row.color_families_json) as ColorFamily[],
+      tags: JSON.parse(row.tags_json) as string[],
+      mood: JSON.parse(row.mood_json) as string[],
+      candidate_concepts: JSON.parse(row.candidate_concepts_json) as string[],
+      concept_reviews: JSON.parse(row.concept_reviews_json || '[]') as ConceptReview[],
+      user_note: row.user_note,
+      plain_memory: row.plain_memory,
+      source_prompt: row.source_prompt,
+      vibe_recipe: row.vibe_recipe,
+      timestamps_text: row.timestamps_text,
+      extra_body: row.extra_body,
+      positions: JSON.parse(row.positions_json) as SegmentMatch[],
+    }));
+
+    const ranked = rankSearchCandidates(candidates, {
+      q: options.q,
+      tag: options.tag,
+      sort: options.sort,
+    });
 
     const offset = Math.max(0, options.offset ?? 0);
-    const limit = options.limit && options.limit > 0 ? options.limit : scored.length;
-    const sliced = scored.slice(offset, offset + limit);
+    const limit = options.limit && options.limit > 0 ? options.limit : ranked.length;
+    const sliced = ranked.slice(offset, offset + limit);
 
-    return sliced.map(({ row, score, conceptLabel, matches }) => {
-      const summary = this.rowToSummary(row, score);
-      if (matches?.length) summary.segment_matches = matches;
-      if (term && conceptLabel) {
-        summary.concept_match = { id: term.id, label: conceptLabel, status: 'candidate' };
-      }
+    return sliced.map(({ row, score, conceptMatch, matchReasons, segmentMatches }) => {
+      const summary = this.rowToSummary(row.dbRow, score);
+      if (segmentMatches.length > 0) summary.segment_matches = segmentMatches;
+      if (conceptMatch) summary.concept_match = conceptMatch;
+      if (matchReasons.length > 0) summary.match_reasons = matchReasons;
       return summary;
     });
   }

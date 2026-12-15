@@ -84,15 +84,17 @@ export function segmentTimes(start: number, end: number | null, source: Pick<Med
   return { range, source_range: null };
 }
 
-export function videoPositions(doc: CardDocument, job: MediaJob | null): SegmentMatch[] {
+export function videoPositions(
+  doc: CardDocument, job: MediaJob | null, chips = parseTimestampChips(doc.timestamps)
+): SegmentMatch[] {
   const fm = doc.frontmatter;
   if (fm.type !== 'video') return [];
   const times = (s: { start_ms: number; end_ms: number | null }) =>
     segmentTimes(s.start_ms, s.end_ms, job ?? fm);
   return [
     ...doc.segments.map(s => ({ ...s, ...times(s) })),
-    ...parseTimestampChips(doc.timestamps).map(s => ({
-      id: null, card_id: fm.id, start_ms: s.start_ms, end_ms: s.end_ms,
+    ...chips.map(s => ({
+      id: null, card_id: fm.id, code: s.code, start_ms: s.start_ms, end_ms: s.end_ms,
       note: s.note, tags: [], borrow: '', avoid: '', ...times(s),
     })),
   ];

@@ -147,10 +147,53 @@ export type SegmentChange =
   | { action: 'edit'; expected: VideoSegment; draft: SegmentDraft }
   | { action: 'delete'; expected: VideoSegment };
 
+export interface SegmentConceptRef {
+  id: string;
+  zh: string;
+  en: string;
+  kind: 'standard' | 'descriptive';
+  status: 'candidate';
+  match_basis: 'explicit_term' | 'alias' | 'plain_cue';
+  matched_in: 'tag' | 'note' | 'borrow';
+  matched_text: string;
+  user_kept: boolean;
+}
+
+export type SearchMatchField =
+  | 'concept'
+  | 'segment'
+  | 'title'
+  | 'tag'
+  | 'plain_memory'
+  | 'user_note'
+  | 'mood'
+  | 'color'
+  | 'source_prompt'
+  | 'vibe_recipe'
+  | 'timestamps'
+  | 'extra';
+
+export type SearchMatchKind =
+  | 'exact_term'
+  | 'descriptive_term'
+  | 'text'
+  | 'synonym'
+  | 'color'
+  | 'tag';
+
+export interface SearchMatchReason {
+  field: SearchMatchField;
+  kind: SearchMatchKind;
+  label: string;
+  snippet?: string;
+  term_id?: string;
+  segment_id?: string | null;
+}
+
 export type SegmentMatch = (
   | VideoSegment
-  | (Omit<VideoSegment, 'id' | 'end_ms'> & { id: null; end_ms: number | null })
-) & { range: string; source_range: string | null };
+  | (Omit<VideoSegment, 'id' | 'end_ms'> & { id: null; end_ms: number | null; code?: string })
+) & { range: string; source_range: string | null; concepts?: SegmentConceptRef[] };
 
 export interface CardDocument {
   frontmatter: CardFrontmatter;
@@ -211,6 +254,7 @@ export interface CardSummary {
   paths: CardMediaPaths;
   score?: number;
   concept_match?: { id: string; label: string; status: 'candidate' };
+  match_reasons?: SearchMatchReason[];
   segment_matches?: SegmentMatch[];
 }
 
