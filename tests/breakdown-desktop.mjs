@@ -32,7 +32,9 @@ const counter = run('add', path.join(samples, 'B.mp4'), '--title', 'Second lesso
 
 async function check(win) {
   const web = win.webContents;
-  const js = source => web.executeJavaScript(source, true);
+  const js = source => web.executeJavaScript(source, true).catch(error => {
+    throw new Error('Renderer check failed: ' + source, { cause: error });
+  });
   const wait = async predicate => {
     for (let n = 0; n < 100; n++) {
       if (await js('Boolean(' + predicate + ')')) return;
@@ -127,7 +129,7 @@ async function check(win) {
   await wait('document.body.innerText.includes("尚未拆解")');
   assert.equal(await js('document.body.innerText.includes("Dolly Out")'), false);
   const mark = await js(`window.visualbrew.changeSegment('${counter.id}', {
-    action:"add", draft:{ start_ms:500, end_ms:3500, note:"第二段", borrow:"中心不动" }
+    action:"add", draft:{ start_ms:500, end_ms:3500, note:"第二段", borrow:"中心不动", tags:["后拉观感"] }
   }).then(r => r.card.segments[0])`);
   await wait('document.querySelector("option[value=\'' + mark.id + '\']")');
   await js(`setField("拆解范围", "${mark.id}");btn("复制拆解指令").click()`);
@@ -140,14 +142,29 @@ async function check(win) {
     description: '让整组日程卡同比缩小，保留中心日程对两侧卡片的遮挡。',
   }]));
   run('breakdown', counter.id, '--run', second.latest.id, '--file', file);
-  await wait('btn("后拉观感")');
+  await wait('btn("三张卡片一起缩小")?.innerText.includes("后拉观感")');
   await js('btn("引用区间与取舍").click()');
   await sleep(100);
   assert.ok(copied.includes(mark.id) && copied.includes('中心不动'));
+  // Search a Chinese mark in English, open the top hit and replay its lesson.
+  await js('window.dispatchEvent(new KeyboardEvent("keydown", {key:"Escape"}))');
+  await wait('!player()');
+  await js(`
+    const search = document.querySelector('header input[placeholder*="搜索"]');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(search, 'Pull-back impression');
+    search.dispatchEvent(new Event('input', { bubbles:true }));
+  `);
+  await wait('btn("第二段")');
+  await open('Second lesson');
+  await wait('btn("退出预览") && player().currentTime >= 0.5 && player().currentTime < 3.5');
+  await wait('btn("三张卡片一起缩小")');
+  await js('btn("三张卡片一起缩小").click()');
+  await wait('btn("退出循环") && player().currentTime >= 0.5 && !player().paused');
+  await js('btn("退出循环").click()');
   await js(`window.visualbrew.changeSegment('${counter.id}', {action:"delete", expected:${JSON.stringify(mark)}})`);
   await wait('document.body.innerText.includes("引用失效")');
   assert.ok(await js('btn("引用区间与取舍").disabled'));
-  console.log('PASS: Electron selection, live results, filter, loop, exit, edits, reopen, counterexample and stale mark');
+  console.log('PASS: Electron selection, live results, filter, loop, exit, edits, reopen, counterexample, bilingual search and stale mark');
 }
 
 app.once('browser-window-created', (_, win) => {
