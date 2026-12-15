@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {
   type AddCardInput,
+  type BreakdownReview,
   type EnrichCardPatch,
   type EnrichOptions,
   type ProcessMediaOptions,
@@ -40,6 +41,7 @@ When the user mentions VisualBrew, lightly organizing their visual inbox, recall
 - Inbox: \`vbrew inbox --json\`
 - Search: \`vbrew search --q "<keywords>" [--color <family>] --json\`
 - Read card + original file paths: \`vbrew get <id> --json\`
+- Read video lessons and corrections with \`vbrew breakdown <id> --json\`. Only start a new analysis on request, following Workflow B in the installed skill.
 - Check visual terms with \`vbrew terms --json\`. Respect \`concept_reviews\`, separate observations from judgments and optional suggestions, and treat comparison links as alternatives.
 - High-density frames for a range: \`vbrew frames <id> --range "00:05-00:08" --fps 4 --json\`
 - Light organize (patch-only with conflict guard, no recipe required): \`vbrew enrich <id> --title "..." --plain-memory "..." --tags "a,b" --concepts "x,y" --timestamps-file <file> --append-timestamps --elapsed-ms <ms> --expected-recipe-hash <hash> --json\`
@@ -339,6 +341,14 @@ export function registerIpcHandlers(ctx: DesktopIpcContext): void {
       }
     }
     return { ...rec, web_tokens_data: webTokensData };
+  });
+
+  ipcMain.handle('breakdown:get', (_e, cardId: string) => ctx.getCore().getBreakdown(cardId));
+  ipcMain.handle('breakdown:review', async (_e, cardId: string, id: string,
+    expected: BreakdownReview | null, review: BreakdownReview) => {
+    const updated = await ctx.getCore().changeBreakdown(cardId, { action: 'review', id, expected, review });
+    ctx.notifyLibraryChanged('breakdown-review');
+    return updated;
   });
 
   ipcMain.handle('segments:change', async (_e, cardId: string, change: SegmentChange, duration?: number) => {

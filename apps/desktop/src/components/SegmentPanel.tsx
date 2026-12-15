@@ -4,7 +4,7 @@ import type { SegmentChange, SegmentMatch, VideoSegment } from '@visualbrew/core
 import type { CardDetailRecord } from '../types/electron';
 import { formatPlaybackTime, parseRangeSeconds } from '../lib/constants';
 
-type Target = { id?: string | null; start_ms: number; end_ms: number | null; loop?: boolean };
+type Target = { id?: string | null; lessonId?: string; start_ms: number; end_ms: number | null; loop?: boolean };
 type Player = React.RefObject<HTMLVideoElement | null>;
 
 export function useSegmentPlayback(

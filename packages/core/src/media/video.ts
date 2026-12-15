@@ -53,7 +53,7 @@ export async function requireFfprobe(): Promise<string> {
   return status.path;
 }
 
-async function probeVideo(videoPath: string) {
+export async function probeVideo(videoPath: string) {
   const ffprobe = await requireFfprobe();
   const { stdout } = await execFileAsync(ffprobe, [
     '-v', 'error', '-show_entries',

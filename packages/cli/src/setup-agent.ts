@@ -63,6 +63,7 @@ When the user mentions VisualBrew, lightly organizing their visual inbox, recall
 - Inbox: \`vbrew inbox --json\`
 - Search: \`vbrew search --q "<keywords>" [--color <family>] --json\`
 - Read card + original file paths: \`vbrew get <id> --json\`
+- Read video lessons and corrections with \`vbrew breakdown <id> --json\`. Only start a new analysis on request, following Workflow B in the installed skill.
 - Check visual terms with \`vbrew terms --json\`. Respect \`concept_reviews\`, separate observations from judgments and optional suggestions, and treat comparison links as alternatives.
 - High-density frames for a range: \`vbrew frames <id> --range "00:05-00:08" --fps 4 --json\`
 - Original-size frame: \`vbrew frames <id> --at "00:05.125" --json\`

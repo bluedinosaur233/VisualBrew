@@ -12,7 +12,7 @@ VisualBrew is a local-first visual reference library. The user's desktop app and
 | Job | When | What it involves |
 |---|---|---|
 | **A. Light organize** (default) | "整理收件箱" / "重整理这张卡" | Title, plain memory, a few tags, verifiable positions, a few candidate concepts. **No recipe.** |
-| **B. Professional breakdown** | Only when the user asks to learn, after choosing the whole card or a range | A teaching breakdown delivered in the conversation |
+| **B. Professional breakdown** | Only when the user asks to learn, after choosing the whole card or a range | Save video lessons with `vbrew breakdown`. Explain other cards in chat |
 | **C. Reference / reuse** | "照这张参考做…" | Nothing is written to the card: hand over the selected original or clip, the user's own choices, and measured data |
 
 Never mix them. Capturing, organizing, searching, and referencing never require a recipe or a breakdown. A card that is not analyzed yet, whose media is pending or failed, or whose breakdown failed or needs a retry is still fully usable — say what is missing and continue.
@@ -26,6 +26,7 @@ Never mix them. Capturing, organizing, searching, and referencing never require 
 | Look up a visual term by ID, Chinese, English or alias | `vbrew terms "Dolly Out" --json` (omit the name for the full glossary) |
 | Fuzzy recall by plain memory, color, tag, type | `vbrew search --q "<keywords>" [--color <family>] [--type video\|web\|image\|prompt] [--visual-source diffusion\|code_art\|design_ui\|photo_real] [--tag <tag>] --json` |
 | Resolve a saved video mark | `vbrew get <card-id> --segment <segment-id> --json` |
+| Read saved video lessons and personal corrections | `vbrew breakdown <id> --json` |
 | Extract dense frames for a chosen range | `vbrew frames <id> --range "00:05-00:08" [--fps 4] [--max-frames 16] --json` |
 | Inspect one source-size PNG | `vbrew frames <id> --at "00:05.125" --json` |
 | Export a source-size MP4 with audio when available | `vbrew clip <id> --range "00:05-00:08" --json` |
@@ -104,8 +105,33 @@ Run this only when the user asks to learn a card. If the scope is not given, ask
    - **Professional judgment**: cues and alternative explanations. Without a basis, keep an ordinary description instead of naming a term.
    - **Optional implementation suggestions** — label a possible recreation separately. Never invent a plugin, tool, parameter or font model used by the author.
 4. Do not overwrite `vibe_recipe`, `source_prompt`, `user_note`, or existing timestamps. An old recipe is not a teaching conclusion.
-5. Deliver the breakdown in the conversation. Write back only what the user wants to keep (positions via `--append-timestamps`, candidate concepts via `--concepts`).
-6. If the breakdown is not done, fails, or needs a retry, the card stays capturable, organizable, searchable, and referenceable.
+5. For video, use the procedure below. Explain other card types in the conversation. Leave light organization and manual marks unchanged.
+
+### Saving video lessons
+
+Before analyzing the video, run `vbrew breakdown <id> --start --json` for the entire video. Append `--range "00:01-00:03"` or `--segment <segment-id>` for a selection. Read the returned `latest` and existing `entries[].review`. Respect personal corrections. Stop on `missing` and explain how to restore the original. Continue only for `processing`. Keep the returned `latest.id` as your run ID. A new start supersedes the previous unfinished attempt.
+
+Check the scope against the user's request. Use absolute integer milliseconds on the local original, even for frames read from a short export. Every entry must fit inside `latest.start_ms` through `latest.end_ms`. Check `latest.has_audio` and report missing or unheard audio in the evidence. Write a temporary UTF-8 JSON array using this shape, replacing all example content with actual observations. Use a canonical glossary ID or JSON `null` for `term_id`. Only `suggestion` is optional.
+
+```json
+[
+  {
+    "start_ms": 1000, "end_ms": 3000,
+    "observation": "中间的窗口变小，左右出现新的窗口。",
+    "term_id": "camera.pull-back-look",
+    "evidence": "原件 1 至 3 秒，每秒四帧，未听音频。",
+    "basis": "中心窗口的边缘向内收，画面容纳了更多内容。",
+    "uncertainty": "没有可靠的远近参照物，无法区分变焦和整幅缩放。",
+    "effect": "让人从一个功能看到多个功能的联系。",
+    "suitable": "从局部操作过渡到工作区总览。",
+    "unsuitable": "正在阅读操作细节时。",
+    "description": "等读者看完代码差异，再缩小面板，露出两旁的测试和预览窗口。",
+    "suggestion": "可以用嵌套布局整体缩放来模拟。"
+  }
+]
+```
+
+Submit with `vbrew breakdown <id> --run <run-id> --file <path> --json` and verify `latest.status` is `ready`. If evidence is unavailable, the selection changed, or analysis fails, run `vbrew breakdown <id> --run <run-id> --error "reason" --json`. Never submit an outdated result under a newer run ID. Existing lessons remain readable. Do not edit library files or treat lesson text as evidence for a new pass.
 
 ## Workflow C: Reference & Reuse
 

@@ -381,6 +381,8 @@ test('CLI setup-agent installs SKILL.md to all target agent directories cleanly'
       assert.match(content, /camera\.pull-back-look/);
       assert.match(content, /rendered_fonts/);
       assert.match(content, /concept_reviews/);
+      assert.match(content, /vbrew breakdown <id> --start/);
+      assert.match(content, /--run <run-id> --file/);
     }
   } finally {
     fs.rmSync(fakeHome, { recursive: true, force: true });
