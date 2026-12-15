@@ -1139,7 +1139,9 @@ export function rankSearchCandidates<T extends SearchableCardRow>(
         }
       }
 
-      if (segMatchedUnits > 0) {
+      // A title or other card field can satisfy the query while only this
+      // position satisfies the tag filter. Apply the same coverage checks below.
+      if (segMatchedUnits > 0 || segTagged) {
         scoredSegments.push({
           pos,
           segScore,

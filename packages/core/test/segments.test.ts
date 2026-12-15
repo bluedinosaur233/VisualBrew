@@ -94,6 +94,8 @@ test('timed legacy notes cannot supply context for a different moment', async t 
   const verify = () => {
     assert.deepEqual(core.search({ q: '柠檬色 卡片旋转' }), []);
     assert.deepEqual(core.search({ q: '沙漠 卡片旋转' }), []);
+    assert.deepEqual(core.search({ tag: '风景', q: '产品展示' })[0]?.segment_matches?.map(s => s.id),
+      [saved.card.segments[0].id]);
     assert.deepEqual(core.search({ tag: '风景', q: '卡片旋转' }), []);
     assert.equal(core.search({ q: '00:02–00:06' })[0].segment_matches?.[0].note, '柠檬色');
     assert.equal(core.search({ q: '产品展示 卡片旋转' })[0].segment_matches?.[0].range, '00:10-00:12');
