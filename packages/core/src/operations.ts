@@ -23,6 +23,7 @@ import {
   VisualBrewNotFoundError,
 } from './types.js';
 import { deriveColorFamilies, normalizeDominantColors } from './colors.js';
+import { type BreakdownChange, inspectVideo, readBreakdown, writeBreakdown } from './breakdown.js';
 import {
   applyConceptReviews,
   editConcepts,
@@ -356,6 +357,20 @@ export class VisualBrewCore {
 
   search(options: SearchOptions = {}): CardSummary[] {
     return this.indexDb.search(options);
+  }
+
+  getBreakdown(cardId: string) {
+    return readBreakdown(this.get(cardId));
+  }
+
+  async changeBreakdown(cardId: string, change: BreakdownChange) {
+    // Don't hold the card lock while waiting for ffprobe.
+    const original = change.action === 'start' ? this.get(cardId).paths.original : null;
+    const probe = await inspectVideo(original);
+    return withCardLock(this.libraryPath, cardId, () => {
+      const record = this.get(cardId);
+      return writeBreakdown(record, change, record.paths.original === original ? probe : null);
+    });
   }
 
   resolveSegment(cardId: string, segmentId: string) {

@@ -2,6 +2,7 @@ import React from 'react';
 import type { SegmentMatch } from '@visualbrew/core';
 import { parseTimestampChips } from '@visualbrew/core/timestamps';
 import { SegmentPanel, useSegmentPlayback } from './SegmentPanel';
+import { BreakdownPanel } from './BreakdownPanel';
 import {
   AlertTriangle,
   BookOpen,
@@ -36,7 +37,6 @@ import {
   buildReferenceAgentPrompt,
   buildReorganizeCardPrompt,
   formatPlaybackTime,
-  parseRangeSeconds,
 } from '../lib/constants';
 
 interface CardDetailModalProps {
@@ -174,9 +174,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
   const [vibeRecipe, setVibeRecipe] = React.useState('');
   const [timestamps, setTimestamps] = React.useState('');
 
-  const [breakdownScope, setBreakdownScope] = React.useState<'whole' | 'range'>('whole');
-  const [rangeStart, setRangeStart] = React.useState('');
-  const [rangeEnd, setRangeEnd] = React.useState('');
+  const [showBreakdown, setShowBreakdown] = React.useState(false);
 
   const [copiedId, setCopiedId] = React.useState<string | null>(null);
   const videoRef = React.useRef<HTMLVideoElement | null>(null);
@@ -460,47 +458,6 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
       : `- \`${label}\` 亮点备注`;
     setTimestamps(next);
     onToast(`已打点 ${label}，记得点击保存`);
-  };
-
-  const useCurrentTime = (setTime: (value: string) => void) => {
-    const video = videoRef.current;
-    if (!video || video.readyState < 1) {
-      onToast('请先打开播放器，等待视频加载');
-      return;
-    }
-    setTime(formatPlaybackTime(video.currentTime));
-  };
-
-  const handleCopyBreakdownPrompt = () => {
-    if (!record) return;
-    const cardType = record.card.frontmatter.type;
-    let range: string | null = null;
-    if (cardType === 'video' && breakdownScope === 'range') {
-      const start = parseRangeSeconds(rangeStart);
-      const end = parseRangeSeconds(rangeEnd);
-      if (start === null || end === null || end <= start) {
-        onToast('请填写有效时间（如 00:03.125），结束需晚于开始');
-        return;
-      }
-      const duration = record.paths.original && videoRef.current?.duration;
-      if (typeof duration === 'number' && Number.isFinite(duration) && end > duration) {
-        onToast('结束时间超过了当前视频时长');
-        return;
-      }
-      range = `${rangeStart.trim()}-${rangeEnd.trim()}`;
-    }
-    void copyWithFeedback(
-      'agent-breakdown',
-      buildBreakdownAgentPrompt(
-        record.card.frontmatter.id,
-        title,
-        cardType,
-        range
-      ),
-      range
-        ? `已复制「拆解 ${range}」指令，发给 Agent 即可按需拆解`
-        : '已复制「拆解整条」指令，发给 Agent 即可按需拆解'
-    );
   };
 
   const timestampChips = React.useMemo(() => parseTimestampChips(timestamps), [timestamps]);
@@ -1029,8 +986,18 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
           </div>
 
           {/* RIGHT COLUMN: Recipe, Palette, Metadata */}
-          <div className="md:col-span-5 flex flex-col min-h-0 bg-white dark:bg-[#101017]">
-            <div className="flex-1 overflow-y-auto p-4 space-y-4">
+          <div className="md:col-span-5 flex flex-col min-h-0 min-w-0 bg-white dark:bg-[#101017]">
+            {fm.type === 'video' && <>
+              <div className="flex gap-2 px-4 py-2 border-b border-zinc-200 dark:border-white/10">
+                <button className={visualTabClass(!showBreakdown)} onClick={() => setShowBreakdown(false)}>概览与配方</button>
+                <button className={visualTabClass(showBreakdown)} onClick={() => setShowBreakdown(true)}>
+                  <BookOpen size={14}/>视觉拆解
+                </button>
+              </div>
+              <BreakdownPanel visible={showBreakdown} record={record} videoRef={videoRef}
+                playback={playback} showPlayer={() => setVisualTab('player')} onToast={onToast} />
+            </>}
+            <div hidden={fm.type === 'video' && showBreakdown} className="flex-1 overflow-y-auto p-4 space-y-4">
               {/* Dominant Palette */}
               {fm.dominant_colors.length > 0 && (
                 <div>
@@ -1169,7 +1136,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                     rows={10}
                     value={vibeRecipe}
                     onChange={(e) => setVibeRecipe(e.target.value)}
-                    placeholder="可选：轻整理不会写这里。需要深入学习时，用下方「按需专业拆解」；旧配方会原样保留。"
+                    placeholder="可选，轻整理不会写这里。旧配方会原样保留，与教学讲解分开。"
                     className="w-full p-3 bg-transparent text-xs font-mono leading-relaxed text-zinc-800 dark:text-zinc-200 outline-none resize-y"
                   />
                 ) : (
@@ -1221,79 +1188,13 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                 </div>
               )}
 
-              {/* On-demand professional breakdown: whole card or a chosen range */}
-              <div className="rounded-xl border border-zinc-200 dark:border-white/[0.08] bg-zinc-50 dark:bg-[#0D0D14] p-3 space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-                    按需专业拆解（想学时再发起，不影响收藏与引用）
-                  </div>
-                  {fm.type === 'video' && (
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        onClick={() => setBreakdownScope('whole')}
-                        className={visualTabClass(breakdownScope === 'whole')}
-                      >
-                        整条
-                      </button>
-                      <button
-                        onClick={() => setBreakdownScope('range')}
-                        className={visualTabClass(breakdownScope === 'range')}
-                      >
-                        区间
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                {fm.type === 'video' && breakdownScope === 'range' && (
-                  <div className="flex items-center gap-1.5">
-                    <input
-                      value={rangeStart}
-                      onChange={(e) => setRangeStart(e.target.value)}
-                      placeholder="起 00:05"
-                      className="w-20 h-7 px-2 rounded-md bg-white dark:bg-[#161621] border border-zinc-200 dark:border-white/[0.08] text-xs font-mono text-zinc-800 dark:text-zinc-200 outline-none"
-                    />
-                    <button
-                      onClick={() => useCurrentTime(setRangeStart)}
-                      title="取当前播放位置作为起点"
-                      className="h-7 px-2 rounded-md text-[11px] bg-white dark:bg-white/[0.05] hover:bg-zinc-100 dark:hover:bg-white/[0.1] border border-zinc-200 dark:border-white/[0.07] text-zinc-600 dark:text-zinc-300 cursor-pointer"
-                    >
-                      当前
-                    </button>
-                    <span className="text-xs text-zinc-400">–</span>
-                    <input
-                      value={rangeEnd}
-                      onChange={(e) => setRangeEnd(e.target.value)}
-                      placeholder="止 00:12"
-                      className="w-20 h-7 px-2 rounded-md bg-white dark:bg-[#161621] border border-zinc-200 dark:border-white/[0.08] text-xs font-mono text-zinc-800 dark:text-zinc-200 outline-none"
-                    />
-                    <button
-                      onClick={() => useCurrentTime(setRangeEnd)}
-                      title="取当前播放位置作为终点"
-                      className="h-7 px-2 rounded-md text-[11px] bg-white dark:bg-white/[0.05] hover:bg-zinc-100 dark:hover:bg-white/[0.1] border border-zinc-200 dark:border-white/[0.07] text-zinc-600 dark:text-zinc-300 cursor-pointer"
-                    >
-                      当前
-                    </button>
-                  </div>
-                )}
-
-                <button
-                  onClick={handleCopyBreakdownPrompt}
-                  className="w-full h-8 px-3 rounded-lg bg-white dark:bg-white/[0.05] hover:bg-violet-50 dark:hover:bg-violet-500/20 text-zinc-700 dark:text-zinc-200 hover:text-violet-700 dark:hover:text-violet-200 border border-zinc-200 dark:border-white/[0.08] text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-                >
-                  {copiedId === 'agent-breakdown' ? (
-                    <>
-                      <Check className="w-3.5 h-3.5 text-emerald-500" />
-                      <span>已复制拆解指令</span>
-                    </>
-                  ) : (
-                    <>
-                      <BookOpen className="w-3.5 h-3.5 text-violet-500 dark:text-violet-400" />
-                      <span>复制拆解指令</span>
-                    </>
-                  )}
+              {fm.type !== 'video' && (
+                <button className="flex items-center gap-2 px-3 py-2 rounded-lg bg-violet-500/10 hover:bg-violet-500/20 text-xs cursor-pointer"
+                  onClick={() => void copyWithFeedback('agent-breakdown', buildBreakdownAgentPrompt(cardId, title, fm.type),
+                    '已复制拆解指令，发给 Agent 即可按需拆解')}>
+                  <BookOpen size={14}/>{copiedId === 'agent-breakdown' ? '已复制拆解指令' : '复制拆解指令'}
                 </button>
-              </div>
+              )}
 
               {/* Card technical meta */}
               <div className="pt-2 border-t border-zinc-200/80 dark:border-white/[0.05] text-[10px] font-mono text-zinc-400 dark:text-zinc-500 flex items-center justify-between">

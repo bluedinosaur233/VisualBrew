@@ -83,6 +83,9 @@ const VALUE_FLAGS = new Set([
   'step',
   'range',
   'segment',
+  'run',
+  'file',
+  'error',
   'at',
   'fps',
   'max-frames',
@@ -193,6 +196,8 @@ Commands:
   inbox                    List cards with status=inbox for light organization
   get <id>                 Read a card or resolve a saved mark with --segment <segment-id>
   terms [name or ID]       List or look up bilingual visual terms and comparison cues
+  breakdown <id>           Read video lessons. Begin with --start [--range <start-end> | --segment <id>].
+                           Submit with --run <id> --file <lessons.json> or --run <id> --error <reason>.
   enrich <id>              Patch light-organization metadata (conflict-safe); a vibe recipe is optional
   update <id>              Update user fields (user_note, source_prompt, vibe_recipe, status, etc.)
     --concepts "a,b"       Edit candidates. Added labels persist, removed ones are rejected.
@@ -448,6 +453,43 @@ export async function runCli(argv: string[]): Promise<number> {
         } else {
           process.stdout.write(formatCardListHuman(items) + '\n');
         }
+        return 0;
+      }
+
+      case 'breakdown': {
+        const [id, extra] = parsed.positionals;
+        const start = parsed.booleans.has('start');
+        const range = getFlag(parsed, 'range');
+        const segment = getFlag(parsed, 'segment');
+        const run = getFlag(parsed, 'run');
+        const file = getFlag(parsed, 'file');
+        const error = getFlag(parsed, 'error');
+        if (!id || extra || parsed.flags.has('start') ||
+            ['range', 'segment', 'run', 'file', 'error'].some(key =>
+              parsed.booleans.has(key) || getFlag(parsed, key) === '') ||
+            (!start && (range !== undefined || segment !== undefined)) ||
+            (start && run) || (file && error) || Boolean(run) !== Boolean(file || error)) {
+          throw new VisualBrewError('INVALID_ARGUMENT',
+            'Usage: vbrew breakdown <id> [--start [--range <range> | --segment <id>] | --run <id> (--file <path> | --error <reason>)]');
+        }
+        let data;
+        if (start) {
+          data = await core.changeBreakdown(id, { action: 'start', range, segment });
+        } else if (run && error) {
+          data = await core.changeBreakdown(id, { action: 'fail', run, error });
+        } else if (run && file) {
+          const raw = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '');
+          let entries: unknown;
+          try {
+            entries = JSON.parse(raw);
+          } catch {
+            throw new VisualBrewError('INVALID_BREAKDOWN', 'Expected a UTF-8 JSON array of lessons');
+          }
+          data = await core.changeBreakdown(id, { action: 'finish', run, entries });
+        } else {
+          data = core.getBreakdown(id);
+        }
+        printJson(data);
         return 0;
       }
 

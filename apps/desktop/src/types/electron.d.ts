@@ -1,4 +1,4 @@
-import type { SearchMatchReason, SegmentChange, SegmentMatch, VideoSegment, VisualBrewCore } from '@visualbrew/core';
+import type { BreakdownReview, VideoBreakdown, SearchMatchReason, SegmentChange, SegmentMatch, VideoSegment, VisualBrewCore } from '@visualbrew/core';
 
 export type CardType = 'video' | 'web' | 'image' | 'prompt';
 export type VisualSource = 'diffusion' | 'code_art' | 'design_ui' | 'photo_real' | null;
@@ -243,6 +243,8 @@ export interface ShortcutUpdateResult {
 export interface VisualBrewBridge {
   searchCards: (options?: Record<string, unknown>) => Promise<CardSummary[]>;
   getCard: (cardId: string) => Promise<CardDetailRecord>;
+  getBreakdown: (cardId: string) => Promise<VideoBreakdown>;
+  reviewBreakdown: (cardId: string, id: string, expected: BreakdownReview | null, review: BreakdownReview) => Promise<VideoBreakdown>;
   changeSegment: (cardId: string, change: SegmentChange, duration?: number) => Promise<CardDetailRecord>;
   resolveSegment: (cardId: string, segmentId: string) => Promise<ReturnType<VisualBrewCore['resolveSegment']>>;
   addCard: (input: Record<string, unknown>) => Promise<CardDetailRecord>;

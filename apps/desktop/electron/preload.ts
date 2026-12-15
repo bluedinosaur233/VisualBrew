@@ -3,6 +3,9 @@ import { contextBridge, ipcRenderer } from 'electron';
 const api = {
   searchCards: (options?: unknown) => ipcRenderer.invoke('cards:search', options),
   getCard: (cardId: string) => ipcRenderer.invoke('cards:get', cardId),
+  getBreakdown: (cardId: string) => ipcRenderer.invoke('breakdown:get', cardId),
+  reviewBreakdown: (cardId: string, id: string, expected: unknown, review: unknown) =>
+    ipcRenderer.invoke('breakdown:review', cardId, id, expected, review),
   changeSegment: (cardId: string, change: unknown, duration?: number) =>
     ipcRenderer.invoke('segments:change', cardId, change, duration),
   resolveSegment: (cardId: string, segmentId: string) =>

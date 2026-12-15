@@ -5,6 +5,10 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
+    "./visual-terms": {
+      "types": "./dist/visual-terms.d.ts",
+      "import": "./dist/visual-terms.js"
+    },
     "./timestamps": {
       "types": "./dist/timestamps.d.ts",
       "import": "./dist/timestamps.js"

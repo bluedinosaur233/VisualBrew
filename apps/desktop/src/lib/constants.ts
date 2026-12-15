@@ -142,7 +142,8 @@ export function buildBreakdownAgentPrompt(
   cardId: string,
   title: string,
   cardType: 'video' | 'web' | 'image' | 'prompt',
-  range?: string | null
+  range?: string | null,
+  segmentId?: string
 ): string {
   const trimmedRange = range?.trim() ?? '';
   const scope = trimmedRange
@@ -157,7 +158,17 @@ export function buildBreakdownAgentPrompt(
     cardType === 'video'
       ? '`paths.preview` 只有开头最多 12 秒且静音，不能代表整段音画。'
       : '';
-  return `请对我在 VisualBrew 库里的这张参考卡（ID: \`${cardId}\`，标题：「${title}」）做一次按需专业拆解，${scope}。先执行 \`vbrew get ${cardId} --json\` 读取原件路径、我的备注、已有时间戳和 \`recipe_hash\`。${read}${previewNote}${termGuidance}逐条标明位置、实际看过的素材和缺失证据。用白话写画面事实，再写专业判断、线索与其他可能。有依据才列术语 ID、中英文名及出处。说明表达效果、适用与不适用场景，另列可选实现建议，附一句可编辑的创作描述。不要编造术语、插件、参数或字体型号。保留 \`vibe_recipe\`、原作者提示词、我的备注和已有时间戳，拆解结果先发在对话里。`;
+  const selection = segmentId ? ' --segment ' + segmentId : trimmedRange ? ' --range "' + trimmedRange + '"' : '';
+  const command = 'vbrew breakdown ' + cardId;
+  const start = cardType === 'video'
+    ? `执行 \`${command} --start${selection} --json\`，核对 latest.range 和所选范围，若标记已变或缺素材请告知并停止。尊重已有 entries[].review 纠错。\n`
+    : '';
+  const submit = cardType === 'video' ? [
+    '将讲解保存成 UTF-8 JSON 数组，区间用本地原件的绝对毫秒，切勿从选区起点重新计时。每项字段如下。',
+    'start_ms、end_ms、observation（白话变化）、term_id（词表 ID 或 null）、evidence（实际取样和音轨限制）、basis（判断依据）、uncertainty（不确定之处）、effect（效果）、suitable（适用）、unsuitable（不适用）、description（创作描述），可选 suggestion（实现建议）。',
+    `用 latest.id 替换 <run>，执行 \`${command} --run <run> --file <文件路径> --json\` 写回并核对 ready。无法分析时执行 \`${command} --run <run> --error "原因" --json\`。不要改 card.md。`,
+  ].join('\n') : '拆解结果先发在对话里。';
+  return `请对我在 VisualBrew 库里的这张参考卡（ID: \`${cardId}\`，标题：「${title}」）做一次按需专业拆解，${scope}。先执行 \`vbrew get ${cardId} --json\` 读取原件路径、我的备注、已有时间戳和 \`recipe_hash\`。\n${start}${read}${previewNote}${termGuidance}逐条标明位置、实际看过的素材和缺失证据。用白话写画面事实，再写专业判断、线索与其他可能。有依据才列术语 ID、中英文名及出处。说明表达效果、适用与不适用场景，另列可选实现建议，附一句可编辑的创作描述。不要编造术语、插件、参数或字体型号。保留 \`vibe_recipe\`、原作者提示词、我的备注和已有时间戳。\n${submit}`;
 }
 
 export function buildReferenceAgentPrompt(

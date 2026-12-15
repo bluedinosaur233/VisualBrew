@@ -7,6 +7,7 @@ export * from './colors.js';
 export * from './url-classifier.js';
 export * from './card-markdown.js';
 export * from './segments.js';
+export * from './breakdown.js';
 export * from './search.js';
 export * from './lock.js';
 export * from './media-job.js';

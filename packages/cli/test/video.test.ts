@@ -96,6 +96,20 @@ test('video CLI uses the local original, exports sound and recovers a two-frame 
     assert.equal(hit.segment_matches[0].id, mark.id);
     assert.equal(hit.segment_matches[0].range, '00:03-00:06');
     const ref = ['--segment', mark.id];
+    const task = run(['breakdown', id, '--start', ...ref]).latest;
+    assert.equal(task.has_audio, true);
+    assert.equal(task.range, '00:03-00:06');
+    const file = path.join(lib, 'lessons.json');
+    fs.writeFileSync(file, '\uFEFF' + JSON.stringify([{
+      start_ms: 3200, end_ms: 3400, observation: '蓝色画面短暂变红', term_id: null,
+      evidence: '原片 3.2 秒和 3.3 秒帧，未听音轨', basis: '画面颜色突变',
+      uncertainty: '无法确认实现手法', effect: '吸引注意', suitable: '节奏强调', unsuitable: '长时间阅读',
+      description: '在状态切换时短暂改变底色。',
+    }]));
+    const done = run(['breakdown', id, '--run', task.id, '--file', file]);
+    assert.equal(done.latest.status, 'ready');
+    assert.equal(done.entries[0].source_range, '01:03.2-01:03.4');
+    assert.deepEqual(run(['breakdown', id]), done);
     assert.equal(run(['get', id, ...ref]).segment.source_range, '01:03-01:06');
     assert.equal(run(['clip', id, ...ref]).sourceStartSec, 63);
     assert.equal(run(['frames', id, ...ref]).range, '00:03-00:06');
@@ -111,6 +125,11 @@ test('video CLI uses the local original, exports sound and recovers a two-frame 
   const silent = path.join(lib, 'silent.mp4');
   execFileSync(ffmpeg, ['-v', 'error', '-i', source, '-t', '2', '-an', '-c:v', 'copy', silent]);
   const silentId = add(silent).card.frontmatter.id;
+  const whole = run(['breakdown', silentId, '--start']).latest;
+  assert.equal(whole.has_audio, false);
+  assert.equal(whole.end_ms, 2000);
+  assert.equal(run(['breakdown', silentId, '--run', whole.id, '--error', '未能查看']).latest.status, 'failed');
+  run(['breakdown', silentId, '--range', '0-1'], 'INVALID_ARGUMENT');
   const out = path.join(lib, 'silent export.mp4');
   const result = run(['clip', silentId, '--range', '0-2', '--out', out]);
   assert.equal(result.hasAudio, false);
