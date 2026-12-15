@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
+import { splitTimestampNotes } from '../../packages/core/dist/timestamps.js';
 import {
   createVisualBrewCore,
   deriveColorFamilies,
@@ -80,7 +81,7 @@ function runLegacySearch(docs, options = {}) {
     const posEntries = positions.map((segment) => ({
       segment,
       tagged: tag && segment.tags.some((t) => t.toLowerCase() === tag),
-      text: [segment.id, segment.note, segment.borrow, segment.avoid, ...segment.tags, segment.range]
+      text: [segment.id ?? segment.code, segment.note, segment.borrow, segment.avoid, ...segment.tags, segment.range]
         .join('\n')
         .toLowerCase(),
     }));
@@ -96,7 +97,7 @@ function runLegacySearch(docs, options = {}) {
     const conceptsL = term ? '' : JSON.stringify(fm.candidate_concepts).toLowerCase();
     const recipeL = doc.vibe_recipe.toLowerCase();
     const promptL = doc.source_prompt.toLowerCase();
-    const tsL = doc.timestamps.toLowerCase();
+    const tsL = (fm.type === 'video' ? splitTimestampNotes(doc.timestamps).untimed : doc.timestamps).toLowerCase();
     const urlL = (fm.source_url ?? '').toLowerCase();
     const idL = fm.id.toLowerCase();
 
@@ -262,20 +263,18 @@ function materializeLibrary(corpus, condition) {
 function segmentOverlapsTarget(seg, target) {
   if (!seg || typeof seg.start_ms !== 'number') return false;
   if (seg.end_ms === null || seg.end_ms === undefined) {
-    return seg.start_ms >= target.start_ms && seg.start_ms <= target.end_ms;
+    return seg.start_ms >= target.start_ms && seg.start_ms < target.end_ms;
   }
   return seg.start_ms < target.end_ms && target.start_ms < seg.end_ms;
 }
 
 function matchesExpected(item, q) {
   if (q.target_kind === 'segment') {
-    const targets = q.acceptable_segments ?? [];
-    const matchingTarget = targets.find((t) => t.card_id === item.id);
-    if (!matchingTarget) return { hit: false, cardHitOnly: false };
-    const segs = item.segment_matches ?? [];
-    // Only the top-ranked overlapping segment on that card counts as a segment hit;
-    // returning the whole card alone without an overlapping segment does NOT count.
-    const overlap = segs.some((seg) => segmentOverlapsTarget(seg, matchingTarget));
+    const targets = (q.acceptable_segments ?? []).filter((t) => t.card_id === item.id);
+    if (!targets.length) return { hit: false, cardHitOnly: false };
+    // Opening a result plays the first match, even when the card has more matches.
+    const first = item.segment_matches?.[0];
+    const overlap = targets.some((target) => segmentOverlapsTarget(first, target));
     return { hit: overlap, cardHitOnly: !overlap };
   }
   return { hit: (q.acceptable_cards ?? []).includes(item.id), cardHitOnly: false };

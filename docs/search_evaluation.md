@@ -23,7 +23,7 @@ npm run eval:search
 node benchmarks/search/run-eval.mjs --library <你的本地测试库路径> --queries <本地查询JSON> --json
 ```
 
-> 片段命中口径：视频片段查询只有在返回结果的 `segment_matches` 中包含与目标时间区间重叠的正确片段时才计为命中；仅返回整张父卡而未命中重叠片段，记为失败（`Card-Only(NoSeg)`）。
+> 片段查询按点击卡片后实际打开的位置计分。每张卡只检查 `segment_matches[0]`，与该卡任一可接受区间重叠才算命中。区间含起点、不含终点。只找到父卡或仅后续片段正确均计为失败（`Card-Only(NoSeg)`）。
 
 ---
 
