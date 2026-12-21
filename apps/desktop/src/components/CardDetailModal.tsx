@@ -1,5 +1,10 @@
 import React from 'react';
-import type { SegmentMatch } from '@visualbrew/core';
+import type { SegmentMatch, VisualCase } from '@visualbrew/core';
+import { resolveVisualTerm } from '@visualbrew/core/visual-terms';
+import { useDictionary } from '../lib/useDictionary';
+import { RegionViewer } from './RegionViewer';
+import { RegionPanel, StyleSamples } from './RegionPanel';
+import type { RegionRect } from '@visualbrew/core';
 import { parseTimestampChips } from '@visualbrew/core/timestamps';
 import { readBrowserCapture, videoLink } from '@visualbrew/core/browser-capture';
 import { SegmentPanel, useSegmentPlayback } from './SegmentPanel';
@@ -35,6 +40,7 @@ import {
   MEDIA_STEP_LABELS,
   VISUAL_SOURCE_OPTIONS,
   buildBreakdownAgentPrompt,
+  regionPrompt,
   buildReferenceAgentPrompt,
   buildReorganizeCardPrompt,
   formatPlaybackTime,
@@ -42,7 +48,11 @@ import {
 
 interface CardDetailModalProps {
   cardId: string;
+  initialCase?: VisualCase;
+  inactive?: boolean;
+  onOpenDictionary: (termId: string) => void;
   initialSegment?: SegmentMatch;
+  initialRegion?: string;
   onClose: () => void;
   onChanged: () => void;
   onToast: (msg: string) => void;
@@ -148,7 +158,11 @@ function visualTabClass(active: boolean): string {
 
 export const CardDetailModal: React.FC<CardDetailModalProps> = ({
   cardId,
+  initialCase,
+  inactive,
+  onOpenDictionary,
   initialSegment,
+  initialRegion,
   onClose,
   onChanged,
   onToast,
@@ -175,13 +189,27 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
   const [vibeRecipe, setVibeRecipe] = React.useState('');
   const [timestamps, setTimestamps] = React.useState('');
 
-  const [showBreakdown, setShowBreakdown] = React.useState(false);
+  const [showBreakdown, setShowBreakdown] = React.useState(!!initialRegion || initialCase?.position.kind === 'region');
+  const [lessonRect, setLessonRect] = React.useState<RegionRect>();
+  const locate = React.useCallback((rect?: RegionRect) => {
+    setLessonRect(rect ? { ...rect } : undefined);
+    if (rect) setVisualTab('web_full');
+  }, []);
 
   const [copiedId, setCopiedId] = React.useState<string | null>(null);
   const videoRef = React.useRef<HTMLVideoElement | null>(null);
+  const timestampChips = React.useMemo(() => parseTimestampChips(timestamps), [timestamps]);
+  const { data: dictionary } = useDictionary(cardId);
+  const cases = dictionary?.cases ?? [];
+  const position = initialCase?.position;
   const playback = useSegmentPlayback(
-    videoRef, record, !loading && visualTab === 'player', initialSegment, onToast
+    videoRef, record, !loading && visualTab === 'player',
+    position?.kind === 'video' ? { ...position, id: position.segment_id } : initialSegment,
+    onToast, timestampChips
   );
+  React.useEffect(() => {
+    if (inactive) videoRef.current?.pause();
+  }, [inactive]);
 
   const applyFullRecord = React.useCallback((rec: CardDetailRecord) => {
     const fm = rec.card.frontmatter;
@@ -209,6 +237,9 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
     try {
       const rec = await window.visualbrew.getCard(cardId);
       applyFullRecord(rec);
+    } catch (e) {
+      onToast('无法读取参考卡 · ' + String(e));
+      onClose();
     } finally {
       setLoading(false);
     }
@@ -293,7 +324,8 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
   liveStateRef.current = { baseline, dirtyKeys: dirtyDiff.dirtyKeys };
 
   React.useEffect(() => {
-    return window.visualbrew.onLibraryChanged(() => {
+    return window.visualbrew.onLibraryChanged(({ reason }) => {
+      if (reason === 'dictionary') return;
       void (async () => {
         try {
           const latest = await window.visualbrew.getCard(cardId);
@@ -461,8 +493,6 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
     onToast(`已打点 ${label}，记得点击保存`);
   };
 
-  const timestampChips = React.useMemo(() => parseTimestampChips(timestamps), [timestamps]);
-
   const handleRetryMedia = async (step?: MediaStepName) => {
     setProcessing(true);
     try {
@@ -516,6 +546,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
   };
 
   React.useEffect(() => {
+    if (inactive) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
@@ -545,6 +576,11 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
   const coverUrl = window.visualbrew.toMediaUrl(record.paths.cover);
   const storyboardUrl = window.visualbrew.toMediaUrl(record.paths.storyboard);
   const webTokens = record.web_tokens_data;
+  const requestLesson = (rect?: RegionRect) => void copyWithFeedback('agent-breakdown',
+    regionPrompt(cardId, title, fm.type, rect), '已复制拆解指令，发给 Agent 即可按需拆解');
+  const regionProps = { cardId, cases, initialKey: initialCase?.key, onOpenDictionary, onToast,
+    lessonRect, clearLesson: () => setLessonRect(undefined), requestLesson };
+  const viewportUrl = window.visualbrew.toMediaUrl(record.paths.viewport ?? null) || coverUrl;
   // 网页卡默认沿用原有观感：优先「全页长图」，没有长图时回落到「首屏预览」
   const webTab: VisualTab =
     visualTab === 'web_cover' || visualTab === 'web_full' || visualTab === 'web_tokens'
@@ -561,6 +597,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
 
   return (
     <div
+      inert={inactive}
       onClick={onClose}
       className="fixed inset-0 z-50 bg-black/45 dark:bg-black/80 backdrop-blur-sm flex items-center justify-center p-5"
     >
@@ -635,6 +672,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
             </button>
 
             <button
+              aria-label={initialCase ? '返回词典' : '关闭参考卡'}
               onClick={onClose}
               className="p-1.5 rounded-lg hover:bg-zinc-200/70 dark:hover:bg-white/[0.08] text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 cursor-pointer"
             >
@@ -722,10 +760,10 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                     <button
                       onClick={() => setVisualTab('web_cover')}
                       className={visualTabClass(webTab === 'web_cover')}
-                      title={crop ? '选区封面' : '首屏封面（derived/cover.webp）'}
+                      title={crop ? '选区封面' : record.paths.viewport ? '首屏截图' : '仅有裁剪封面'}
                     >
                       <Monitor className="w-3 h-3" />
-                      {crop ? '封面预览' : '首屏预览'}
+                      {record.paths.viewport ? '首屏预览' : '封面预览'}
                     </button>
                     <button
                       onClick={() => setVisualTab('web_full')}
@@ -811,10 +849,10 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                   </div>
                 )
               ) : fm.type === 'web' && webTab === 'web_cover' ? (
-                coverUrl ? (
+                viewportUrl ? (
                   <div className="w-full h-full overflow-y-auto flex items-start justify-center">
                     <img
-                      src={coverUrl}
+                      src={viewportUrl}
                       alt={`${fm.title} 首屏预览`}
                       className="my-auto max-w-full h-auto rounded-xl border border-black/10 dark:border-white/[0.08] shadow-sm"
                     />
@@ -826,13 +864,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                 )
               ) : fm.type === 'web' && webTab === 'web_full' ? (
                 originalUrl ? (
-                  <div className="w-full h-full overflow-y-auto flex items-start justify-center">
-                    <img
-                      src={originalUrl}
-                      alt={`${fm.title} ${crop ? '选区原图' : '全页长图'}`}
-                      className="max-w-full h-auto rounded-xl border border-black/10 dark:border-white/[0.08] shadow-sm"
-                    />
-                  </div>
+                  <RegionViewer {...regionProps} url={originalUrl} alt={fm.title + (crop ? ' 选区原图' : ' 全页长图')} />
                 ) : (
                   <div className="text-xs text-zinc-500">
                     {crop ? '选区截图缺失，请从备份恢复 media/original.png 或在浏览器重新框选。'
@@ -863,7 +895,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
 
                     <div>
                       <div className="text-xs font-semibold text-zinc-500 dark:text-zinc-400 uppercase mb-2">
-                        真实 CSS 色值 ({webTokens.colors.length})
+                        全局 CSS 色值统计 ({webTokens.colors.length})
                       </div>
                       <div className="flex flex-wrap gap-2">
                         {webTokens.colors.map((hex) => (
@@ -902,6 +934,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                           <span className="text-xs text-zinc-500">未提取到首选字体族</span>
                         )}
                       </div>
+                      <StyleSamples tokens={webTokens}/>
                       {webTokens.font_samples?.map(sample => (
                         <div key={sample.selector} className="mt-3 text-xs leading-relaxed break-words">
                           <div>首个 {sample.selector} · CSS 候选顺序</div>
@@ -916,6 +949,8 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                     尚未抓取到 web_tokens.json，请点击下方重新运行「网页抓样」
                   </div>
                 )
+              ) : fm.type === 'image' && originalUrl ? (
+                <RegionViewer {...regionProps} url={originalUrl} alt={fm.title}/>
               ) : originalUrl || coverUrl ? (
                 <div className="w-full h-full overflow-y-auto flex items-start justify-center">
                   <img
@@ -941,6 +976,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
             {fm.type === 'video' && (
               <div hidden={visualTab !== 'player'} className="shrink-0">
                 <SegmentPanel record={record} videoRef={videoRef} playback={playback}
+                  cases={cases} onOpenDictionary={onOpenDictionary}
                   onToast={onToast} onSaved={updated => {
                     setRecord(updated);
                     onChanged();
@@ -1007,17 +1043,21 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
 
           {/* RIGHT COLUMN: Recipe, Palette, Metadata */}
           <div className="md:col-span-5 flex flex-col min-h-0 min-w-0 bg-white dark:bg-[#101017]">
-            {fm.type === 'video' && <>
+            {fm.type !== 'prompt' && <>
               <div className="flex gap-2 px-4 py-2 border-b border-zinc-200 dark:border-white/10">
                 <button className={visualTabClass(!showBreakdown)} onClick={() => setShowBreakdown(false)}>概览与配方</button>
                 <button className={visualTabClass(showBreakdown)} onClick={() => setShowBreakdown(true)}>
                   <BookOpen size={14}/>视觉拆解
                 </button>
               </div>
-              <BreakdownPanel visible={showBreakdown} record={record} videoRef={videoRef}
-                playback={playback} showPlayer={() => setVisualTab('player')} onToast={onToast} />
+              {fm.type === 'video' ? <BreakdownPanel visible={showBreakdown} record={record} videoRef={videoRef}
+                cases={cases} onOpenDictionary={onOpenDictionary}
+                playback={playback} showPlayer={() => setVisualTab('player')} onToast={onToast} /> :
+                <RegionPanel record={record} visible={showBreakdown} initialRegion={initialRegion}
+                  cases={cases} initialCase={initialCase} locate={locate} requestLesson={requestLesson}
+                  onOpenDictionary={onOpenDictionary} onToast={onToast}/>}
             </>}
-            <div hidden={fm.type === 'video' && showBreakdown} className="flex-1 overflow-y-auto p-4 space-y-4">
+            <div hidden={fm.type !== 'prompt' && showBreakdown} className="flex-1 overflow-y-auto p-4 space-y-4">
               {/* Dominant Palette */}
               {fm.dominant_colors.length > 0 && (
                 <div>
@@ -1102,6 +1142,16 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                 {fm.concept_reviews.filter(r => r.decision === 'rejected').map(r => (
                   <span key={r.id ?? r.label} className="ml-2">已驳回 · {r.label}</span>
                 ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1 text-xs">
+                <button className={visualTabClass(false)} onClick={() => onOpenDictionary('')}>
+                  <BookOpen size={14}/>视觉词典
+                </button>
+                {[...new Set(cases.filter(c => c.status !== 'rejected').map(c => c.term_id))].map(id =>
+                  <button key={id} className={visualTabClass(true)} onClick={() => onOpenDictionary(id)}>
+                    {resolveVisualTerm(id)?.zh}
+                  </button>)}
               </div>
 
               {/* Dual-Tab Recipe Panel */}

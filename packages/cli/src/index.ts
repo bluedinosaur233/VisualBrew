@@ -85,6 +85,7 @@ const VALUE_FLAGS = new Set([
   'segment',
   'run',
   'file',
+  'original-hash',
   'error',
   'at',
   'fps',
@@ -196,6 +197,7 @@ Commands:
   inbox                    List cards with status=inbox for light organization
   get <id>                 Read a card or resolve a saved mark with --segment <segment-id>
   terms [name or ID]       List or look up bilingual visual terms and comparison cues
+  regions <id>             Read web/image lessons. Append with --original-hash <hash> --file <json>.
   breakdown <id>           Read video lessons. Begin with --start [--range <start-end> | --segment <id>].
                            Submit with --run <id> --file <lessons.json> or --run <id> --error <reason>.
   enrich <id>              Patch light-organization metadata (conflict-safe); a vibe recipe is optional
@@ -452,6 +454,27 @@ export async function runCli(argv: string[]): Promise<number> {
           printJson({ count: items.length, items });
         } else {
           process.stdout.write(formatCardListHuman(items) + '\n');
+        }
+        return 0;
+      }
+
+      case 'regions': {
+        const [id, extra] = parsed.positionals;
+        const file = getFlag(parsed, 'file');
+        const hash = getFlag(parsed, 'original-hash');
+        if (!id || extra || parsed.booleans.has('file') || parsed.booleans.has('original-hash') ||
+            file === '' || hash === '' || Boolean(file) !== Boolean(hash)) {
+          throw new VisualBrewError('INVALID_ARGUMENT', 'Usage: vbrew regions <id> [--original-hash <hash> --file <path>]');
+        }
+        if (file && hash) {
+          const raw = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '');
+          let entries: unknown;
+          try { entries = JSON.parse(raw); } catch {
+            throw new VisualBrewError('INVALID_REGION', 'Expected a UTF-8 JSON array of region lessons');
+          }
+          printJson(await core.changeRegions(id, { action: 'append', original_hash: hash, entries }));
+        } else {
+          printJson(core.getRegions(id));
         }
         return 0;
       }

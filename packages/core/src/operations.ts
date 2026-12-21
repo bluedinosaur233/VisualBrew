@@ -24,7 +24,9 @@ import {
 } from './types.js';
 import { deriveColorFamilies, normalizeDominantColors } from './colors.js';
 import { readBrowserCapture } from './browser-capture.js';
+import { type DictionaryChange, readDictionary, writeDictionary } from './dictionary.js';
 import { type BreakdownChange, inspectVideo, readBreakdown, writeBreakdown } from './breakdown.js';
+import { readRegions, writeRegions, type RegionChange } from './regions.js';
 import {
   applyConceptReviews,
   editConcepts,
@@ -377,8 +379,30 @@ export class VisualBrewCore {
     return this.indexDb.search(options);
   }
 
+  getDictionary(cardId?: string) {
+    return readDictionary(this, cardId);
+  }
+
+  async changeDictionary(change: DictionaryChange) {
+    return withCardLock(this.libraryPath, 'dictionary', () => writeDictionary(this, change));
+  }
+
   getBreakdown(cardId: string) {
     return readBreakdown(this.get(cardId));
+  }
+
+  getRegions(cardId: string) {
+    return readRegions(this.get(cardId));
+  }
+
+  async changeRegions(cardId: string, change: RegionChange) {
+    return withCardLock(this.libraryPath, cardId, () => {
+      const record = this.get(cardId);
+      const data = writeRegions(record, change);
+      this.indexDb.upsertCard(record.card, record.media_job, fs.statSync(record.paths.cardMd).mtimeMs,
+        fs.statSync(record.paths.mediaJobJson, { throwIfNoEntry: false })?.mtimeMs ?? null);
+      return data;
+    });
   }
 
   async changeBreakdown(cardId: string, change: BreakdownChange) {

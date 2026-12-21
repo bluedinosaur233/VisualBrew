@@ -154,6 +154,8 @@ async function check(win) {
   await js('window.dispatchEvent(new KeyboardEvent("keydown", {key:"Escape"}))');
   await js('findText("h3","Crop test").click()');
   await wait('document.body.innerText.includes("网页选区 (10, 359)") && findText("button", "选区原图")');
+  await js('findText("button","选区原图").click()');
+  await wait(`document.querySelector('[aria-label="区域标记"] img[alt="Crop test 选区原图"]')?.naturalWidth && findText("button","框选区域")`);
   await js('window.dispatchEvent(new KeyboardEvent("keydown", {key:"Escape"}))');
   await wait('!findText("button", "选区原图")');
   await js('findText("h3","Video test").click()');
