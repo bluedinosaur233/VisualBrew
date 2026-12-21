@@ -54,7 +54,7 @@ const api = {
 
   openExternal: (url: string) => ipcRenderer.invoke('shell:openExternal', url),
   revealPath: (filePath: string) => ipcRenderer.invoke('shell:revealPath', filePath),
-  copyText: (text: string) => ipcRenderer.invoke('clipboard:writeText', text),
+  copyText: (text: string, agentPrompt = false) => ipcRenderer.invoke('clipboard:writeText', text, agentPrompt),
 
   openQuickCapture: () => ipcRenderer.invoke('window:openQuickCapture'),
   closeQuickCapture: () => ipcRenderer.invoke('window:closeQuickCapture'),

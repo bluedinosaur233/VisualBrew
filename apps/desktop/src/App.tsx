@@ -257,6 +257,7 @@ const MainGalleryApp: React.FC = () => {
         <GalleryGrid
           cards={cards}
           loading={loading}
+          onFirstSetup={stats?.total === 0 ? () => setSettingsOpen(true) : undefined}
           onSelectCard={(card, segment) => { setSelectedCardId(card.id); setSelectedSegment(segment); }}
           onRetryMedia={(id) => void handleResumeMedia(id)}
           onOpenCapture={() => setCaptureOpen(true)}

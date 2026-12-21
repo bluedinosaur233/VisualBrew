@@ -43,7 +43,15 @@ VisualBrew/
 
 ---
 
-## 快速开始
+## Windows x64 试用
+
+将便携 ZIP 完整解压，双击 `VisualBrew.exe`。拖入图片，搜索文件名，打开卡片点「复制给 Agent 参考」。退出托盘后，Agent 仍可用包内的 `vbrew.exe` 读取原件。无需安装 Git、Node.js 或 npm。详见[首次使用、Skill 和换包指南](docs/windows-trial.md)。
+
+开发者在 Windows x64 上执行 `npm ci`、`npm run package:win`，再运行 `npm run test:win` 验证 `release/VisualBrew-<版本>-win-x64.zip`。构建使用系统 .NET Framework 4.x 的 C# 编译器和 tar.exe。`npm run build:exe` 只生成依赖源码目录的本地启动器。
+
+也可在 GitHub Actions 手动运行 CI，从 `VisualBrew-windows-trial` 构件中取出便携 ZIP。参见[试用验收记录与复测方法](docs/windows-trial-validation.md)。
+
+## 从源码快速开始
 
 > **运行环境要求**：Node.js `>= 22.5.0`（推荐 **Node.js 24**，使用内置 `node:sqlite`，无需 Python / Visual Studio C++ 编译环境）。
 

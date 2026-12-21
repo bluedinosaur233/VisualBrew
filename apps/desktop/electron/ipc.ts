@@ -1,4 +1,4 @@
-import { BrowserWindow, clipboard, dialog, ipcMain, session, shell } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, session, shell } from 'electron';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -16,9 +16,13 @@ import {
   type VisualBrewLibraryConfig,
   DEFAULT_LIBRARY_CONFIG,
   VisualBrewConflictError,
+  agentInstructions,
   atomicWriteFileSync,
   getLibraryMetaDir,
   installPortableTools,
+  portableCliPath,
+  portableCommand,
+  readAgentSkill,
   sha256Hex,
   writeGlobalConfig,
 } from '@visualbrew/core';
@@ -49,6 +53,7 @@ When the user mentions VisualBrew, lightly organizing their visual inbox, recall
 Light organize only adds title, plain memory, tags, verifiable positions and a few candidate concepts; it never overwrites the original prompt, an existing recipe, timestamps or user notes. When reusing a reference, hand over the selected original or clip first. Full workflow instructions are installed in \`skills/visualbrew/SKILL.md\`.`;
 
 function locateSkillSource(): string {
+  if (app.isPackaged) return path.join(app.getAppPath(), 'skills/visualbrew/SKILL.md');
   const candidates = [
     path.resolve(process.cwd(), 'skills/visualbrew/SKILL.md'),
     path.resolve(process.cwd(), '../../skills/visualbrew/SKILL.md'),
@@ -101,7 +106,7 @@ function inspectInstalledAgentSkills(): {
 } {
   let sourceHash = '';
   try {
-    sourceHash = sha256Hex(fs.readFileSync(locateSkillSource(), 'utf8'))
+    sourceHash = sha256Hex(readAgentSkill(locateSkillSource()))
       .slice(0, 12)
       .toUpperCase();
   } catch {
@@ -150,7 +155,7 @@ function inspectInstalledAgentSkills(): {
 function installAgentSkill(
   target: DirectAgentTarget
 ): { target: string; destination: string } {
-  const content = fs.readFileSync(locateSkillSource(), 'utf8');
+  const content = readAgentSkill(locateSkillSource());
   const destination = getAgentSkillDestination(target);
   atomicWriteFileSync(destination, content);
   return { target, destination };
@@ -160,7 +165,7 @@ function syncAllInstalledAgentSkills(): {
   updated: Array<{ target: DirectAgentTarget; destination: string }>;
   source_hash: string;
 } {
-  const content = fs.readFileSync(locateSkillSource(), 'utf8');
+  const content = readAgentSkill(locateSkillSource());
   const source_hash = sha256Hex(content).slice(0, 12).toUpperCase();
   const updated: Array<{ target: DirectAgentTarget; destination: string }> = [];
   for (const target of DIRECT_AGENT_TARGETS) {
@@ -187,7 +192,7 @@ function uninstallAgentSkill(
 
 function buildGenericAgentInstallPrompt(): string {
   const sourcePath = locateSkillSource();
-  const skillContent = fs.readFileSync(sourcePath, 'utf8').trim();
+  const skillContent = readAgentSkill(sourcePath).trim();
   return [
     '请帮我将 VisualBrew 的技能（SKILL.md）安装到你当前支持的技能目录中（例如你的 `.agents/skills/visualbrew/SKILL.md` 或对应全局 skills 目录）；如果你不支持独立 Skill 目录，请把核心用法写入当前项目的 `AGENTS.md`。',
     '',
@@ -472,6 +477,7 @@ export function registerIpcHandlers(ctx: DesktopIpcContext): void {
     const config = core.getConfig();
     return {
       library_path: core.libraryPath,
+      portable_cli: portableCliPath(),
       config,
       auth_status: inspectCookiesFileSites(config.yt_dlp_cookies_file),
       agent_skills_installed: inspectInstalledAgentSkills(),
@@ -579,7 +585,7 @@ export function registerIpcHandlers(ctx: DesktopIpcContext): void {
   });
 
   ipcMain.handle('agent:getAgentsSnippet', () => {
-    return AGENTS_MD_SNIPPET;
+    return agentInstructions(AGENTS_MD_SNIPPET);
   });
 
   ipcMain.handle('shell:openExternal', (_e, url: string) => {
@@ -596,8 +602,11 @@ export function registerIpcHandlers(ctx: DesktopIpcContext): void {
     return true;
   });
 
-  ipcMain.handle('clipboard:writeText', (_e, text: string) => {
-    clipboard.writeText(text);
+  ipcMain.handle('clipboard:writeText', (_e, text: string, agentPrompt?: boolean) => {
+    const command = agentPrompt && portableCommand();
+    clipboard.writeText(command
+      ? '请在 PowerShell 中执行以下命令。\n' + text.replace(/\bvbrew(?= (?:get|inbox|terms|enrich|clip|frames|breakdown|regions)\b)/g, () => command)
+      : text);
     return true;
   });
 
