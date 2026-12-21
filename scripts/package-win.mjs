@@ -57,7 +57,8 @@ try {
   execFileSync(process.execPath, [path.join(root, 'scripts/build-win-launcher.mjs'), '--portable', portable],
     { stdio: 'inherit' });
   const zip = path.join(stage, name + '.zip');
-  execFileSync(path.join(process.env.SystemRoot, 'System32/tar.exe'), ['-a', '-cf', zip, '-C', stage, name]);
+  execFileSync(path.join(process.env.SystemRoot, 'System32/tar.exe'),
+    ['-a', '-cf', path.basename(zip), name], { cwd: stage });
   const output = path.join(release, name + '.zip');
   fs.renameSync(zip, output);
   console.log('Windows portable ZIP:', output);

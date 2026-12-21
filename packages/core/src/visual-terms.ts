@@ -23,6 +23,27 @@ const cssFonts = 'https://www.w3.org/TR/css-fonts-4/#generic-font-families';
 
 export const VISUAL_TERMS: readonly VisualTerm[] = [
   {
+    id: 'style.negative-space', category: 'style', kind: 'standard',
+    zh: '留白', en: 'Negative Space', aliases: ['负空间', 'White Space', '主体旁边留空'],
+    explanation: '主体周围或之间的空隙也参与构图，可以是有颜色的区域。',
+    cues: '检查低细节的连续区域怎样衬出主体轮廓、分开信息组。浅色本身不能说明留白。',
+    compare: ['style.visual-hierarchy'], source: 'https://en.wikipedia.org/wiki/Negative_space',
+  },
+  {
+    id: 'style.visual-hierarchy', category: 'style', kind: 'standard',
+    zh: '视觉层级', en: 'Visual Hierarchy', aliases: ['排版层级', '大标题小正文', '主次分明'],
+    explanation: '用尺寸、明暗、位置等差异建立内容的主次关系。',
+    cues: '比较相邻信息的大小与对比度。视觉权重可以提示阅读顺序，实际注视顺序需要观察。',
+    compare: ['style.negative-space'], source: 'https://en.wikipedia.org/wiki/Visual_hierarchy',
+  },
+  {
+    id: 'style.aerial-perspective', category: 'style', kind: 'standard',
+    zh: '空气透视', en: 'Aerial Perspective', aliases: ['大气透视', 'Atmospheric Perspective', '远处越看越淡'],
+    explanation: '用远处细节、色彩和明暗对比的衰减表现纵深。',
+    cues: '对照前后景的边缘清晰度和暗部。单独一层模糊也可能来自景深。',
+    compare: ['style.visual-hierarchy'], source: 'https://en.wikipedia.org/wiki/Aerial_perspective',
+  },
+  {
     id: 'camera.pull-back-look', category: 'camera', kind: 'descriptive',
     zh: '后拉观感', en: 'Pull-back impression',
     aliases: ['像是镜头拉远', '镜头拉远', '界面缩小、周围卡片出现', '界面缩小、周围出现更多卡片'],
@@ -397,6 +418,19 @@ export function resolveSegmentConcepts(
   }
 
   return [...byId.values()];
+}
+
+/** Prefer unambiguous names and the same descriptive cues used by segment search. */
+export function findVisualTerms(query: string): readonly VisualTerm[] {
+  const text = normalizeLoose(query);
+  if (!text) return VISUAL_TERMS;
+  const exact = resolveVisualTerm(query);
+  if (exact) return [exact];
+  const hits = resolveSegmentConcepts({ note: query, tags: [], borrow: '', avoid: '' });
+  if (hits.length) return VISUAL_TERMS.filter(term => hits.some(hit => hit.id === term.id));
+  return VISUAL_TERMS.filter(term =>
+    [term.id, term.zh, term.en, ...term.aliases, term.explanation, term.cues]
+      .some(name => normalizeLoose(name).includes(text)));
 }
 
 function conceptKey(label: string): string {

@@ -1,4 +1,5 @@
 import { normalizeColorFamily } from './colors.js';
+import type { RegionMatch } from './regions.js';
 import type {
   CardSummary,
   ColorFamily,
@@ -34,7 +35,7 @@ export interface SearchableCardRow {
   vibe_recipe: string;
   timestamps_text: string;
   extra_body: string;
-  positions: SegmentMatch[];
+  positions: (SegmentMatch | RegionMatch)[];
 }
 
 export interface RankedSearchHit<T extends SearchableCardRow = SearchableCardRow> {
@@ -43,6 +44,7 @@ export interface RankedSearchHit<T extends SearchableCardRow = SearchableCardRow
   conceptMatch?: CardSummary['concept_match'];
   matchReasons: SearchMatchReason[];
   segmentMatches: SegmentMatch[];
+  regionMatches?: RegionMatch[];
 }
 
 const zhSegmenter = new Intl.Segmenter('zh-CN', { granularity: 'word' });
@@ -564,8 +566,9 @@ function buildRowContext(row: SearchableCardRow) {
       noteL: segment.note.normalize('NFKC').toLowerCase(),
       borrowL: segment.borrow.normalize('NFKC').toLowerCase(),
       avoidL: segment.avoid.normalize('NFKC').toLowerCase(),
-      tagsL: segment.tags.map((t) => t.normalize('NFKC').toLowerCase()),
-      metaL: `${segment.id ?? ('code' in segment ? segment.code ?? '' : '')} ${segment.range}`.toLowerCase(),
+      tagsL: 'rect' in segment ? [] : segment.tags.map((t) => t.normalize('NFKC').toLowerCase()),
+      metaL: 'rect' in segment ? segment.id :
+        `${segment.id ?? ('code' in segment ? segment.code ?? '' : '')} ${segment.range}`.toLowerCase(),
     })),
   };
 }
@@ -574,6 +577,7 @@ type PreparedRow = ReturnType<typeof buildRowContext>;
 type PreparedPos = PreparedRow['positions'][number];
 
 function getPosConcepts(ctx: PreparedRow, pos: PreparedPos) {
+  if ('rect' in pos.segment) return [];
   if (!pos.conceptsCache) {
     pos.conceptsCache = resolveSegmentConcepts(pos.segment, {
       conceptReviews: ctx.row.concept_reviews,
@@ -894,6 +898,12 @@ function matchUnitOnSegment(
 ): UnitSegmentMatch {
   if (unit.kind === 'concept' && unit.term && unit.termMatchers) {
     const term = unit.term;
+    if ('rect' in pos.segment) {
+      if (ctx.rejected.has(term.id)) return { score: 0, strength: 'none' };
+      if (term.id === pos.segment.term_id) return { score: 18, strength: 'concept' };
+      // Rationale and negative examples can mention unrelated or rejected terms.
+      return { score: 0, strength: 'none' };
+    }
     const concepts = getPosConcepts(ctx, pos);
     const segConcept = concepts.find((c) => c.id === term.id);
     if (segConcept) {
@@ -1042,7 +1052,8 @@ export function rankSearchCandidates<T extends SearchableCardRow>(
     if (numUnits === 0 && tagFilter) {
       const segMatches = ctx.positions
         .filter((p) => p.tagsL.some((t) => t === tagFilter))
-        .map((p) => {
+        .flatMap((p) => {
+          if ('rect' in p.segment) return [];
           const concepts = getPosConcepts(ctx, p);
           return concepts.length > 0 ? { ...p.segment, concepts } : p.segment;
         });
@@ -1201,7 +1212,8 @@ export function rankSearchCandidates<T extends SearchableCardRow>(
       const aSaved = a.pos.segment.id !== null ? 1 : 0;
       const bSaved = b.pos.segment.id !== null ? 1 : 0;
       if (bSaved !== aSaved) return bSaved - aSaved;
-      return a.pos.segment.start_ms - b.pos.segment.start_ms;
+      const order = (p: PreparedPos) => 'rect' in p.segment ? p.segment.rect.y : p.segment.start_ms;
+      return order(a.pos) - order(b.pos);
     });
 
     if (qualifyingSegments.length > 1) {
@@ -1211,7 +1223,12 @@ export function rankSearchCandidates<T extends SearchableCardRow>(
       );
     }
 
-    const enrichedSegmentMatches = qualifyingSegments.map((s) => {
+    const regionMatches: RegionMatch[] = [];
+    const enrichedSegmentMatches = qualifyingSegments.flatMap((s) => {
+      if ('rect' in s.pos.segment) {
+        regionMatches.push(s.pos.segment);
+        return [];
+      }
       const concepts = getPosConcepts(ctx, s.pos);
       return concepts.length > 0 ? { ...s.pos.segment, concepts } : s.pos.segment;
     });
@@ -1237,7 +1254,11 @@ export function rankSearchCandidates<T extends SearchableCardRow>(
     };
 
     for (const reason of reasons.filter((x) => x.field === 'concept')) pushReason(reason);
-    if (bestSeg) {
+    if (bestSeg && 'rect' in bestSeg.pos.segment) {
+      const region = bestSeg.pos.segment;
+      pushReason({ field: 'region', kind: 'text', label: '区域 · ' + region.name,
+        region_id: region.id, snippet: clipSnippet(region.note) });
+    } else if (bestSeg && 'range' in bestSeg.pos.segment) {
       const segText =
         bestSeg.pos.segment.note ||
         bestSeg.pos.segment.borrow ||
@@ -1258,6 +1279,7 @@ export function rankSearchCandidates<T extends SearchableCardRow>(
       conceptMatch,
       matchReasons: finalReasons,
       segmentMatches: enrichedSegmentMatches,
+      regionMatches,
     });
   }
 

@@ -1,4 +1,6 @@
 export * from './types.js';
+export * from './browser-capture.js';
+export * from './browser-input.js';
 export * from './visual-terms.js';
 export * from './fs-utils.js';
 export * from './paths.js';
@@ -9,6 +11,8 @@ export * from './url-classifier.js';
 export * from './card-markdown.js';
 export * from './segments.js';
 export * from './breakdown.js';
+export * from './regions.js';
+export * from './dictionary.js';
 export * from './search.js';
 export * from './lock.js';
 export * from './media-job.js';

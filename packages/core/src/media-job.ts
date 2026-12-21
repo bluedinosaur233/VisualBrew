@@ -28,6 +28,7 @@ function makeStep(status: MediaStepStatus, now: string): MediaStepRecord {
 }
 
 export function createInitialMediaJob(params: {
+  browserTarget?: import('./browser-capture.js').BrowserCapture['target'];
   card_id: string;
   card_type: CardType;
   source_url: string | null;
@@ -47,14 +48,19 @@ export function createInitialMediaJob(params: {
     web_capture: makeStep('skipped', now),
   };
 
+  const target = params.browserTarget;
   if (params.card_type === 'video') {
-    const hasSource = Boolean(params.source_url || params.source_file);
+    const linkOnly = target?.kind === 'video' && target.mode === 'link';
+    const hasSource = Boolean(params.source_file || (params.source_url && !linkOnly));
     steps.original = makeStep(hasSource ? 'pending' : 'skipped', now);
     steps.preview = makeStep(hasSource ? 'pending' : 'skipped', now);
     steps.cover = makeStep(hasSource ? 'pending' : 'skipped', now);
     steps.storyboard = makeStep(hasSource ? 'pending' : 'skipped', now);
   } else if (params.card_type === 'web') {
-    if (params.source_url) {
+    if (target?.kind === 'region') {
+      steps.web_capture = { ...makeStep('done', now), output: 'media/original.png' };
+      steps.cover = makeStep('pending', now);
+    } else if (params.source_url) {
       steps.web_capture = makeStep(
         params.hasWebCaptureProvider ? 'pending' : 'pending_desktop',
         now
@@ -74,6 +80,7 @@ export function createInitialMediaJob(params: {
 
   return {
     version: 1,
+    ...(target?.kind === 'region' ? { browser_region: true } : {}),
     card_id: params.card_id,
     card_type: params.card_type,
     source_url: params.source_url,

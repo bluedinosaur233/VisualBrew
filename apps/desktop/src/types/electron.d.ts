@@ -1,4 +1,4 @@
-import type { BreakdownReview, VideoBreakdown, SearchMatchReason, SegmentChange, SegmentMatch, VideoSegment, VisualBrewCore } from '@visualbrew/core';
+import type { BreakdownReview, DictionaryChange, VisualDictionary, VideoBreakdown, SearchMatchReason, SegmentChange, SegmentMatch, VideoSegment, VisualBrewCore } from '@visualbrew/core';
 
 export type CardType = 'video' | 'web' | 'image' | 'prompt';
 export type VisualSource = 'diffusion' | 'code_art' | 'design_ui' | 'photo_real' | null;
@@ -35,6 +35,7 @@ export interface CardMediaPaths {
   cover: string | null;
   storyboard: string | null;
   webTokens: string | null;
+  viewport?: string | null;
 }
 
 export interface CardSummary {
@@ -67,6 +68,7 @@ export interface CardSummary {
   concept_match?: { id: string; label: string; status: 'candidate' };
   match_reasons?: SearchMatchReason[];
   segment_matches?: SegmentMatch[];
+  region_matches?: import('@visualbrew/core').RegionMatch[];
 }
 
 export interface MediaStepRecord {
@@ -92,28 +94,12 @@ export interface MediaJob {
   updated_at: string;
 }
 
-export interface WebTokens {
-  url: string;
-  final_url: string;
-  title: string;
-  description: string;
-  favicon?: string | null;
-  colors: string[];
-  background_colors: string[];
-  text_colors: string[];
-  fonts: string[];
-  font_samples?: Array<{
-    selector: string;
-    font_family: string;
-    rendered_fonts: string[] | null;
-  }>;
-  viewport: { width: number; height: number };
-  captured_at: string;
-}
+export type WebTokens = import('@visualbrew/core').WebTokens;
 
 export interface CardDetailRecord {
   card: {
     frontmatter: {
+      extra_frontmatter?: Record<string, unknown>;
       id: string;
       title: string;
       type: CardType;
@@ -209,6 +195,7 @@ export interface DesktopAgentSkillState {
 
 export interface LibraryInfo {
   portable_cli?: string;
+  browser_ready: boolean;
   library_path: string;
   config: {
     version: 1;
@@ -244,7 +231,12 @@ export interface ShortcutUpdateResult {
 export interface VisualBrewBridge {
   searchCards: (options?: Record<string, unknown>) => Promise<CardSummary[]>;
   getCard: (cardId: string) => Promise<CardDetailRecord>;
+  getDictionary: (cardId?: string) => Promise<VisualDictionary>;
+  changeDictionary: (change: DictionaryChange) => Promise<void>;
   getBreakdown: (cardId: string) => Promise<VideoBreakdown>;
+  getRegions: (cardId: string) => Promise<import('@visualbrew/core').RegionBreakdown>;
+  reviewRegion: (cardId: string, id: string, expected: BreakdownReview | null, review: BreakdownReview) =>
+    Promise<import('@visualbrew/core').RegionBreakdown>;
   reviewBreakdown: (cardId: string, id: string, expected: BreakdownReview | null, review: BreakdownReview) => Promise<VideoBreakdown>;
   changeSegment: (cardId: string, change: SegmentChange, duration?: number) => Promise<CardDetailRecord>;
   resolveSegment: (cardId: string, segmentId: string) => Promise<ReturnType<VisualBrewCore['resolveSegment']>>;
@@ -274,6 +266,7 @@ export interface VisualBrewBridge {
   reindex: (full?: boolean) => Promise<{ total: number; duration_ms: number }>;
   getLibraryStats: (options?: { skipSync?: boolean }) => Promise<LibraryStats>;
   getLibraryInfo: () => Promise<LibraryInfo>;
+  copyPairingCode: () => Promise<boolean>;
   updateLibraryConfig: (patch: Record<string, unknown>) => Promise<LibraryInfo['config']>;
   chooseLibraryDirectory: () => Promise<string | null>;
   chooseFile: (kind?: 'image' | 'media' | 'cookies') => Promise<string | null>;

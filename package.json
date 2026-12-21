@@ -11,7 +11,8 @@
     "node": ">=22.5.0"
   },
   "scripts": {
-    "build": "npm run build -w @visualbrew/core && npm run build -w @visualbrew/cli && npm run build -w @visualbrew/desktop",
+    "build": "npm run build -w @visualbrew/core && npm run build -w @visualbrew/cli && npm run build -w @visualbrew/desktop && npm run build:extension",
+    "build:extension": "npm run build -w @visualbrew/extension",
     "build:core": "npm run build -w @visualbrew/core",
     "build:cli": "npm run build -w @visualbrew/cli",
     "build:desktop": "npm run build -w @visualbrew/desktop",
@@ -21,10 +22,13 @@
     "test": "npm run test -w @visualbrew/core && npm run test -w @visualbrew/cli",
     "test:core": "npm run test -w @visualbrew/core",
     "test:cli": "npm run test -w @visualbrew/cli",
+    "test:regions": "node tests/regions-desktop.mjs",
     "test:e2e": "node tests/e2e-acceptance.mjs",
+    "test:browser": "node tests/browser-capture.mjs",
+    "test:extension": "node --experimental-strip-types tests/browser-extension.mjs",
     "eval:search": "node benchmarks/search/run-eval.mjs",
     "dev:desktop": "npm run dev -w @visualbrew/desktop",
-    "typecheck": "npm run typecheck -w @visualbrew/core && npm run typecheck -w @visualbrew/cli && npm run typecheck -w @visualbrew/desktop"
+    "typecheck": "npm run typecheck -w @visualbrew/core && npm run typecheck -w @visualbrew/cli && npm run typecheck -w @visualbrew/desktop && npm run typecheck -w @visualbrew/extension"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

@@ -84,6 +84,7 @@ export function formatCardRecordHuman(rec: CardRecord): string {
   if (rec.paths.cover) lines.push(`Cover:        ${rec.paths.cover}`);
   if (rec.paths.storyboard) lines.push(`Storyboard:   ${rec.paths.storyboard}`);
   if (rec.paths.webTokens) lines.push(`Web Tokens:   ${rec.paths.webTokens}`);
+  if (rec.paths.viewport) lines.push(`Viewport:     ${rec.paths.viewport}`);
 
   if (rec.card.source_prompt) {
     lines.push('', '--- Source Prompt ---', rec.card.source_prompt);
@@ -126,6 +127,7 @@ export function formatCardListHuman(cards: CardSummary[]): string {
         `[${c.status}] ${c.id}  (${c.type}${mode}${clip})  ${c.title}${tags}${match}${pendingNote}`,
         ...(reasonLine ? [reasonLine] : []),
         ...(c.segment_matches ?? []).map(s => '  ' + formatSegment(s)),
+        ...(c.region_matches ?? []).map(r => '  ' + r.name + ' · ' + JSON.stringify(r.rect) + ' · ' + r.id),
       ].join('\n');
     })
     .join('\n');

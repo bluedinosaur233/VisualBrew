@@ -27,7 +27,13 @@ const log = step => console.log(((Date.now() - start) / 1000).toFixed(2) + 's ' 
 function extract(label) {
   const dir = path.join(temp, label);
   fs.mkdirSync(dir);
-  execFileSync('tar.exe', ['-xf', zip, '-C', dir], options);
+  // Avoid passing Unicode paths through Windows tar's code-page-dependent argv.
+  const archive = fs.openSync(zip, 'r');
+  try {
+    execFileSync('tar.exe', ['-xf', '-'], { ...options, cwd: dir, stdio: [archive, 'pipe', 'pipe'] });
+  } finally {
+    fs.closeSync(archive);
+  }
   return path.join(dir, path.basename(zip, '.zip'));
 }
 

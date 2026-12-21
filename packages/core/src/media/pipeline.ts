@@ -103,12 +103,15 @@ async function defaultWebCaptureHandler(
   const finalScreenshot = path.join(mediaDir, 'original.png');
   const finalTokens = path.join(derivedDir, 'web_tokens.json');
   const tmpScreenshot = makeTempSiblingPath(finalScreenshot);
+  const viewport = path.join(derivedDir, 'viewport.png');
+  const tmpViewport = makeTempSiblingPath(viewport);
   const tmpTokens = makeTempSiblingPath(finalTokens);
 
   try {
     const result = await webCaptureProvider.capture({
       url: job.source_url,
       outputScreenshotPath: tmpScreenshot,
+      outputViewportPath: tmpViewport,
       outputTokensPath: tmpTokens,
     });
 
@@ -119,6 +122,15 @@ async function defaultWebCaptureHandler(
       fileExistsNonEmpty(result.screenshotPath)
     ) {
       atomicCopyFileSync(result.screenshotPath, finalScreenshot);
+    }
+
+    if (fileExistsNonEmpty(tmpViewport)) {
+      renameWithRetrySync(tmpViewport, viewport);
+    } else if (result.viewportScreenshotPath && fileExistsNonEmpty(result.viewportScreenshotPath)) {
+      if (result.viewportScreenshotPath !== viewport) atomicCopyFileSync(result.viewportScreenshotPath, viewport);
+    } else {
+      // A new capture from a legacy provider must not display an older viewport.
+      fs.rmSync(viewport, { force: true });
     }
 
     if (fileExistsNonEmpty(tmpTokens)) {
@@ -143,7 +155,7 @@ async function defaultWebCaptureHandler(
 
     return { outputRelativePath: 'media/original.png', status: 'done' };
   } catch (err) {
-    for (const f of [tmpScreenshot, tmpTokens]) {
+    for (const f of [tmpScreenshot, tmpTokens, tmpViewport]) {
       try {
         if (fs.existsSync(f)) fs.unlinkSync(f);
       } catch {
@@ -229,7 +241,7 @@ export async function runMediaPipeline(params: {
     };
 
     for (const stepName of STEP_EXECUTION_ORDER) {
-      if (!allowedSteps.has(stepName)) {
+      if (!allowedSteps.has(stepName) || (job.browser_region && stepName === 'web_capture')) {
         skippedSteps.push(stepName);
         continue;
       }

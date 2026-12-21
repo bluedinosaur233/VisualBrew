@@ -1,0 +1,25 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Field Stations</title>
+<style>
+  * { box-sizing: border-box; }
+  html { scrollbar-width: none; }
+  body { margin: 0; color: #e3f5f4; background: #0c1820; font: 18px Arial,sans-serif; }
+  header { height: 160px; margin: 0 96px; display: flex; align-items: center; justify-content: space-between; }
+  h1 { font: 600 44px Arial; }
+  main { margin: 0 96px; display: grid; grid-template-columns: repeat(3,1fr); gap: 24px; padding-bottom: 96px; }
+  section { background: #142731; padding: 32px; height: 400px; border: 1px solid #355061;
+    border-radius: 16px; box-shadow: 0 8px 24px rgba(0,0,0,.2); }
+  h2 { font: bold 52px Arial; margin: 36px 0; }
+  p { font: 16px "Missing Station Font",sans-serif; color: #95b6bd; }
+  .meter { height: 100px; background: repeating-linear-gradient(90deg,#64e6be 0 6px,transparent 6px 12px);
+    clip-path: polygon(0 55%,22% 32%,36% 68%,68% 8%,84% 34%,100% 10%,100% 100%,0 100%); }
+</style>
+<header><h1>Field stations</h1>LOCAL / 09:00 UTC</header>
+<main></main>
+<script>
+  for (const [i, name] of ['East','Bay','Port','Hill','North','South','West','Delta','Reef'].entries()) {
+    document.querySelector('main').insertAdjacentHTML('beforeend',
+      '<section>0' + (i+1) + ' / ' + name + '<h2>' + (18+i) + ' °C</h2><div class="meter"></div><p>Last twelve hours</p></section>');
+  }
+</script>

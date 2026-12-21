@@ -138,6 +138,22 @@ export function buildReorganizeCardPrompt(cardId: string, title: string): string
   return `请轻整理我 VisualBrew 库里的这张参考卡（ID: \`${cardId}\`，标题：「${title}」）。先执行 \`vbrew get ${cardId} --json\` 读取最新信息和 \`recipe_hash\`。${termGuidance}只补标题、白话记忆词、少量标签、可核实的位置（\`--timestamps-file\` 配 \`--append-timestamps\` 追加，绝不覆盖已有时间戳）和少量候选概念（\`--concepts\`）；不要写风格配方，不设固定字数、镜头数量、零死帧或渲染工具要求。已有配方、原作者提示词、时间戳和我的备注原样保留。记录这张卡的耗时并传 \`--elapsed-ms\`，最后用 \`vbrew enrich ${cardId} --expected-recipe-hash <hash> ... --json\` 写回。`;
 }
 
+export function regionPrompt(id: string, title: string, type: string, rect?: import('@visualbrew/core').RegionRect) {
+  const cmd = 'vbrew regions ' + id;
+  return [
+    '请按区域拆解 VisualBrew《' + title + '》。先执行 vbrew get ' + id + ' --json 和 ' + cmd + ' --json。',
+    '查看 paths.original，尊重 user_note 和已有 review。缺原件就停止，保留 card.md、原提示词和配方。',
+    rect ? '只讲这个区域，沿用 rect ' + JSON.stringify(rect) : '选择能解释设计意图的具体区域。',
+    type === 'web'
+      ? '对照 paths.viewport 首屏、原件长图和 paths.webTokens。区分全局统计和 style_samples 局部计算样式，注明元素、抓样范围和截断。讲层级、留白、栅格与配色，核对字号、圆角、四边和阴影。静态图无法验证交互。'
+      : '结合构图、材质观感、光影线索和用途，区分可见事实与模型推测。source_prompt 只作原作者记录，不反推原词。',
+    fontGuidance + '无证据写未知。' + termGuidance,
+    '写 UTF-8 JSON 数组，每项含 name 和 rect（x、y、width、height 均为原件左上起算的整数万分比，右下不越 10000）。',
+    'term_id 用 vbrew terms 中的 ID，未收录用 null 和 technique.zh。分别填 observation 事实、evidence 取样、basis 判断依据、uncertainty 局限、effect 效果、suitable 和 unsuitable 场景、description 可编辑的创作指令、可选 suggestion 实现建议。',
+    '用读取时的 original_hash 执行 ' + cmd + ' --original-hash <hash> --file <文件路径> --json，核对返回的 entries。',
+  ].join('\n');
+}
+
 export function buildBreakdownAgentPrompt(
   cardId: string,
   title: string,
@@ -145,6 +161,7 @@ export function buildBreakdownAgentPrompt(
   range?: string | null,
   segmentId?: string
 ): string {
+  if (cardType === 'web' || cardType === 'image') return regionPrompt(cardId, title, cardType);
   const trimmedRange = range?.trim() ?? '';
   const scope = trimmedRange
     ? `范围：\`${trimmedRange}\`（本地原件时间）`
@@ -180,7 +197,7 @@ export function buildReferenceAgentPrompt(
     cardType === 'video'
       ? `能读视频和音频就直接看 \`paths.original\`，片段卡已经裁好，无需再加偏移。只能读图就看 \`paths.storyboard\`，用 \`vbrew frames ${cardId} --range ... --fps 4 --json\` 回看局部动作，用 \`vbrew frames ${cardId} --at ... --json\` 查看原尺寸细节。`
       : cardType === 'web'
-        ? '看 `paths.original` 全页长图或 `paths.cover` 首屏，并读 `paths.webTokens` 里的色值与字体记录。' + fontGuidance
+        ? '看 `paths.original` 长图、`paths.viewport` 首屏和 `paths.webTokens` 的局部样式，静态图不能确认交互。按需整理为项目 DESIGN.md。' + fontGuidance
         : '看 `paths.original`（或 `paths.cover`）。';
   const previewNote =
     cardType === 'video'

@@ -11,6 +11,7 @@ import { Sidebar, type ActiveFilter } from './components/Sidebar';
 import { TopBar, type SortMode } from './components/TopBar';
 import { GalleryGrid } from './components/GalleryGrid';
 import { CardDetailModal } from './components/CardDetailModal';
+import { DictionaryModal } from './components/DictionaryModal';
 import { CaptureForm } from './components/CaptureForm';
 import { SettingsModal } from './components/SettingsModal';
 
@@ -66,6 +67,8 @@ const MainGalleryApp: React.FC = () => {
 
   const [selectedCardId, setSelectedCardId] = React.useState<string | null>(null);
   const [selectedSegment, setSelectedSegment] = React.useState<SegmentMatch>();
+  const [selectedRegion, setSelectedRegion] = React.useState<string>();
+  const [dictionary, setDictionary] = React.useState<string | null>(null);
   const [captureOpen, setCaptureOpen] = React.useState(false);
   const [settingsOpen, setSettingsOpen] = React.useState(false);
   const [isProcessingMedia, setIsProcessingMedia] = React.useState(false);
@@ -165,13 +168,22 @@ const MainGalleryApp: React.FC = () => {
   }, [refreshMeta]);
 
   React.useEffect(() => {
-    return window.visualbrew.onLibraryChanged(() => {
+    return window.visualbrew.onLibraryChanged(({ reason }) => {
+      if (reason === 'dictionary') {
+        if (debouncedQuery) void refreshCards();
+        return;
+      }
+      if (reason === 'library-switched') {
+        setDictionary(null);
+        setSelectedCardId(null);
+      }
       void refreshCardsAndStats();
     });
-  }, [refreshCardsAndStats]);
+  }, [refreshCardsAndStats, debouncedQuery, refreshCards]);
 
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (dictionary !== null) return;
       const tag = (e.target as HTMLElement | null)?.tagName;
       const isInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
       if (isInput) return;
@@ -185,7 +197,7 @@ const MainGalleryApp: React.FC = () => {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedCardId, settingsOpen]);
+  }, [selectedCardId, settingsOpen, dictionary]);
 
   const handleResumeMedia = async (cardId?: string) => {
     setIsProcessingMedia(true);
@@ -236,6 +248,7 @@ const MainGalleryApp: React.FC = () => {
           void handleChangeTheme(theme === 'light' ? 'dark' : 'light')
         }
         onChangeFilter={setFilter}
+        onOpenDictionary={() => setDictionary('')}
         onOpenSettings={() => setSettingsOpen(true)}
         onResumeMedia={() => void handleResumeMedia()}
         isProcessingMedia={isProcessingMedia}
@@ -258,7 +271,9 @@ const MainGalleryApp: React.FC = () => {
           cards={cards}
           loading={loading}
           onFirstSetup={stats?.total === 0 ? () => setSettingsOpen(true) : undefined}
-          onSelectCard={(card, segment) => { setSelectedCardId(card.id); setSelectedSegment(segment); }}
+          onSelectCard={(card, segment, region) => {
+            setSelectedCardId(card.id); setSelectedSegment(segment); setSelectedRegion(region);
+          }}
           onRetryMedia={(id) => void handleResumeMedia(id)}
           onOpenCapture={() => setCaptureOpen(true)}
           onDropFiles={(files) => void handleDropFiles(files)}
@@ -269,11 +284,19 @@ const MainGalleryApp: React.FC = () => {
       {selectedCardId && (
         <CardDetailModal
           cardId={selectedCardId}
+          inactive={dictionary !== null}
+          onOpenDictionary={setDictionary}
           initialSegment={selectedSegment}
+          initialRegion={selectedRegion}
           onClose={() => setSelectedCardId(null)}
           onChanged={() => void refreshCardsAndStats()}
           onToast={showToast}
         />
+      )}
+
+      {dictionary !== null && (
+        <DictionaryModal initialTerm={dictionary} onClose={() => setDictionary(null)}
+          onChanged={() => void refreshCardsAndStats()} onToast={showToast} />
       )}
 
       {/* In-App Capture Modal */}

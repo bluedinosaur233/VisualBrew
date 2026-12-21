@@ -18,6 +18,7 @@ import {
   getItemsRootDir,
 } from '@visualbrew/core';
 import { registerIpcHandlers } from './ipc.js';
+import { startBrowserBridge } from './browser-bridge.js';
 import { createShortcutManager } from './shortcut.js';
 import { ElectronWebCaptureProvider } from './web-capture.js';
 
@@ -126,7 +127,22 @@ function stopItemsWatcher(): void {
   }
 }
 
+let bridge: Awaited<ReturnType<typeof startBrowserBridge>> | undefined;
+
+async function connectBrowser() {
+  try {
+    bridge = await startBrowserBridge(core, cardId => {
+      broadcastLibraryChanged('browser-capture');
+      enqueueMediaProcessing({ cardId });
+    });
+  } catch (error) {
+    console.warn('[VisualBrew] Browser pairing unavailable', error);
+  }
+}
+
 async function switchLibrary(newPath: string): Promise<void> {
+  bridge?.close();
+  bridge = undefined;
   stopItemsWatcher();
   core.close();
   core = createVisualBrewCore({
@@ -134,6 +150,7 @@ async function switchLibrary(newPath: string): Promise<void> {
     webCaptureProvider,
   });
   core.syncIndex({ full: false });
+  await connectBrowser();
   startItemsWatcher();
   broadcastLibraryChanged('library-switched');
   enqueueMediaProcessing();
@@ -473,6 +490,7 @@ if (!gotSingleInstanceLock) {
     registerMediaProtocol();
     registerIpcHandlers({
       getCore: () => core,
+      getPairingCode: () => bridge?.pairingCode,
       switchLibrary,
       enqueueMediaProcessing,
       notifyLibraryChanged: broadcastLibraryChanged,
@@ -498,6 +516,7 @@ if (!gotSingleInstanceLock) {
       return;
     }
 
+    await connectBrowser();
     mainWindow = createMainWindow();
     setupTray();
     shortcutManager.start();
@@ -512,6 +531,7 @@ if (!gotSingleInstanceLock) {
 
   app.on('before-quit', () => {
     isQuitting = true;
+    bridge?.close();
     stopItemsWatcher();
     shortcutManager.stop();
     globalShortcut.unregisterAll();

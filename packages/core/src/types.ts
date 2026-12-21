@@ -72,6 +72,8 @@ export interface MediaStepRecord {
 }
 
 export interface MediaJob {
+  /** A frozen browser crop cannot be regenerated from the page URL. */
+  browser_region?: boolean;
   version: 1;
   card_id: string;
   card_type: CardType;
@@ -160,6 +162,7 @@ export interface SegmentConceptRef {
 }
 
 export type SearchMatchField =
+  | 'region'
   | 'concept'
   | 'segment'
   | 'title'
@@ -188,6 +191,7 @@ export interface SearchMatchReason {
   snippet?: string;
   term_id?: string;
   segment_id?: string | null;
+  region_id?: string;
 }
 
 export type SegmentMatch = (
@@ -217,6 +221,7 @@ export interface CardMediaPaths {
   cover: string | null;
   storyboard: string | null;
   webTokens: string | null;
+  viewport?: string | null;
 }
 
 export interface CardRecord {
@@ -256,9 +261,27 @@ export interface CardSummary {
   concept_match?: { id: string; label: string; status: 'candidate' };
   match_reasons?: SearchMatchReason[];
   segment_matches?: SegmentMatch[];
+  region_matches?: import('./regions.js').RegionMatch[];
 }
 
 export interface WebTokens {
+  /** CSS pixels, relative to the saved long screenshot, before display scaling. */
+  capture?: { width: number; height: number; document_height: number; truncated: boolean };
+  style_samples?: Array<{
+    selector: string;
+    rect: { x: number; y: number; width: number; height: number };
+    font_size: string;
+    font_weight: string;
+    font_family: string;
+    color: string;
+    background: string;
+    radius: string;
+    border: string[];
+    shadow: string;
+    padding: string;
+    gap: string;
+    columns: string;
+  }>;
   url: string;
   final_url: string;
   title: string;
@@ -314,6 +337,8 @@ export interface GlobalVisualBrewConfig {
 }
 
 export interface AddCardInput {
+  browser_capture?: import('./browser-capture.js').BrowserCapture;
+  region_png?: Uint8Array;
   input?: string;
   type?: CardType;
   visual_source?: VisualSource;

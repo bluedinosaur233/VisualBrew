@@ -12,7 +12,6 @@ import type {
   MediaStepName,
   MediaStepStatus,
   SearchOptions,
-  SegmentMatch,
   SourcePlatform,
   SyncIndexOptions,
   SyncIndexResult,
@@ -23,16 +22,23 @@ import { normalizeColorFamily } from './colors.js';
 import { parseCardMarkdown } from './card-markdown.js';
 import { rankSearchCandidates, type SearchableCardRow } from './search.js';
 import { videoPositions } from './segments.js';
+import { regionPositions } from './regions.js';
+import { regionTermResolver } from './dictionary.js';
 import { splitTimestampNotes } from './timestamps.js';
 import { getMediaStateSummary, readMediaJob } from './media-job.js';
 import {
   ensureLibraryStructure,
   getItemsRootDir,
+  getItemDir,
   getLibraryIndexDbPath,
   resolveCardMediaPaths,
 } from './paths.js';
 
 const SCHEMA_VERSION = '2';
+
+function regionMtime(dir: string) {
+  return fs.statSync(path.join(dir, 'regions.json'), { throwIfNoEntry: false })?.mtimeMs ?? null;
+}
 
 interface CardDbRow {
   id: string;
@@ -137,6 +143,7 @@ export class IndexDatabase {
         vibe_recipe TEXT NOT NULL,
         timestamps_text TEXT NOT NULL,
         positions_json TEXT NOT NULL DEFAULT '[]',
+        regions_mtime_ms REAL,
         extra_body TEXT NOT NULL,
         recipe_hash TEXT NOT NULL,
         card_mtime_ms REAL NOT NULL,
@@ -186,6 +193,9 @@ export class IndexDatabase {
       db.exec('UPDATE cards SET card_mtime_ms = 0;');
     }
     const hasPositions = cols.some(c => c.name === 'positions_json');
+    if (!cols.some(c => c.name === 'regions_mtime_ms')) {
+      db.exec('ALTER TABLE cards ADD COLUMN regions_mtime_ms REAL');
+    }
     if (!hasPositions) {
       db.exec("ALTER TABLE cards ADD COLUMN positions_json TEXT NOT NULL DEFAULT '[]';");
     }
@@ -236,6 +246,10 @@ export class IndexDatabase {
     // Only untimed notes describe the whole card. Each timed line has its own
     // search position, just like a saved segment.
     const notes = fm.type === 'video' ? splitTimestampNotes(doc.timestamps) : null;
+    const dir = getItemDir(this.libraryPath, fm.id);
+    const regionTime = fm.type === 'web' || fm.type === 'image' ? regionMtime(dir) : null;
+    const positions = notes ? videoPositions(doc, mediaJob, notes.chips) :
+      regionTime === null ? [] : regionPositions(dir, fm.id);
 
     db.exec('BEGIN IMMEDIATE');
     try {
@@ -247,7 +261,7 @@ export class IndexDatabase {
           user_note, plain_memory, has_source_prompt, has_vibe_recipe,
           source_prompt, vibe_recipe, timestamps_text, positions_json, extra_body,
           recipe_hash, card_mtime_ms, card_content_hash,
-          media_summary_json, media_job_mtime_ms
+          media_summary_json, media_job_mtime_ms, regions_mtime_ms
         ) VALUES (
           ?, ?, ?, ?, ?, ?, ?, ?, ?,
           ?, ?, ?, ?,
@@ -255,7 +269,7 @@ export class IndexDatabase {
           ?, ?, ?, ?,
           ?, ?, ?, ?, ?,
           ?, ?, ?,
-          ?, ?
+          ?, ?, ?
         )
       `).run(
         fm.id,
@@ -284,13 +298,14 @@ export class IndexDatabase {
         doc.source_prompt,
         doc.vibe_recipe,
         notes?.untimed ?? doc.timestamps,
-        JSON.stringify(notes ? videoPositions(doc, mediaJob, notes.chips) : []),
+        JSON.stringify(positions),
         extraBody,
         doc.recipe_hash,
         cardMtimeMs,
         doc.content_hash,
         JSON.stringify(mediaSummary),
-        mediaJobMtimeMs
+        mediaJobMtimeMs,
+        regionTime
       );
 
       db.prepare('DELETE FROM card_tags WHERE card_id = ?').run(fm.id);
@@ -367,22 +382,21 @@ export class IndexDatabase {
     const itemsDir = getItemsRootDir(this.libraryPath);
     const existingRows = new Map<
       string,
-      { card_mtime_ms: number; media_job_mtime_ms: number | null }
+      { card_mtime_ms: number; media_job_mtime_ms: number | null; type: string; regions_mtime_ms: number | null }
     >();
 
     if (!isFull) {
       const rows = db
-        .prepare('SELECT id, card_mtime_ms, media_job_mtime_ms FROM cards')
+        .prepare('SELECT id, type, card_mtime_ms, media_job_mtime_ms, regions_mtime_ms FROM cards')
         .all() as Array<{
         id: string;
+        type: string;
+        regions_mtime_ms: number | null;
         card_mtime_ms: number;
         media_job_mtime_ms: number | null;
       }>;
       for (const r of rows) {
-        existingRows.set(r.id, {
-          card_mtime_ms: r.card_mtime_ms,
-          media_job_mtime_ms: r.media_job_mtime_ms,
-        });
+        existingRows.set(r.id, r);
       }
     }
 
@@ -417,6 +431,8 @@ export class IndexDatabase {
           !isFull &&
           prev &&
           Math.abs(prev.card_mtime_ms - cardStat.mtimeMs) < 0.5 &&
+          ((prev.type !== 'web' && prev.type !== 'image') ||
+            prev.regions_mtime_ms === regionMtime(path.join(itemsDir, folderId))) &&
           ((prev.media_job_mtime_ms === null && mediaJobMtimeMs === null) ||
             (prev.media_job_mtime_ms !== null &&
               mediaJobMtimeMs !== null &&
@@ -657,9 +673,15 @@ export class IndexDatabase {
       vibe_recipe: row.vibe_recipe,
       timestamps_text: row.timestamps_text,
       extra_body: row.extra_body,
-      positions: JSON.parse(row.positions_json) as SegmentMatch[],
+      positions: JSON.parse(row.positions_json) as SearchableCardRow['positions'],
     }));
 
+    if (options.q && candidates.some(c => c.positions.some(p => 'rect' in p))) {
+      const resolve = regionTermResolver(this.libraryPath);
+      for (const card of candidates) {
+        for (const pos of card.positions) if ('rect' in pos) resolve(card.id, pos);
+      }
+    }
     const ranked = rankSearchCandidates(candidates, {
       q: options.q,
       tag: options.tag,
@@ -670,8 +692,9 @@ export class IndexDatabase {
     const limit = options.limit && options.limit > 0 ? options.limit : ranked.length;
     const sliced = ranked.slice(offset, offset + limit);
 
-    return sliced.map(({ row, score, conceptMatch, matchReasons, segmentMatches }) => {
+    return sliced.map(({ row, score, conceptMatch, matchReasons, segmentMatches, regionMatches }) => {
       const summary = this.rowToSummary(row.dbRow, score);
+      if (regionMatches?.length) summary.region_matches = regionMatches;
       if (segmentMatches.length > 0) summary.segment_matches = segmentMatches;
       if (conceptMatch) summary.concept_match = conceptMatch;
       if (matchReasons.length > 0) summary.match_reasons = matchReasons;

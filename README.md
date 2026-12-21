@@ -12,7 +12,10 @@ VisualBrew 是一个面向 Vibe Coding 与 AI 视觉创作时代的**开源、�
 
 ## 核心能力（v0.1）
 
+- **[Chrome / Edge 快速收藏](docs/browser_capture.md)**。保存当前网页、框选可见区域、右键收藏图片或选中文字保存提示词。支持记录视频播放时间，按需下载整片或从当前时间开始的切片。
+- **[网页与图片的区域拆解](docs/region_breakdown.md)**。在原图上框选，核对局部样式，写下想借鉴和避免的细节。可从搜索结果或视觉词典回到选区。
 - **全类型参考收录**：支持网页 URL（Electron 离屏全页截图、CSS 色值与字体候选、局部渲染字体采样）、B 站 / YouTube / X 视频（支持全片与 `--clip-range` 精彩片段模式、自动生成 `preview.webm` 与时间码分镜故事板）、本地图片/剪贴板粘贴、以及生图提示词分类（`diffusion` / `code_art` / `design_ui` / `photo_real`）。
+- **[个人视觉词典](docs/visual_dictionary.md)** 支持从中英文术语和画面描述查找案例，比较不同作品的片段与选区，并将已确认案例保存到默认参考板。
 - **[收藏视频片段](docs/video_segments.md)**：从播放器标记起止时间，按备注找回镜头、循环观看并复制给 Agent。同一视频上的多个标记共享一份原件。
 - **动效语法与高精度抽帧**：内置 `vbrew frames <id> --range 00:12-00:15 --fps 4` 为不支持原生看视频的模型生成关键转场高频连拍图；支持在桌面端一键复制「轻整理此卡」「按需专业拆解」「给 Agent 参考」指令。
 - **凭印象相关度召回**：支持中英文大白话记忆词、主色系（色块自动聚类）、标签与来源类型混合筛选，搜索时自动按权重相关度排序。
@@ -32,6 +35,7 @@ VisualBrew/
 │   └── visualbrew/
 │       └── SKILL.md        # 通用多 Agent 技能说明书（默认轻整理、按需专业拆解、复用优先给原件）
 ├── apps/
+│   ├── extension/          # Chrome / Edge Manifest V3 扩展，构建后加载 dist 目录
 │   └── desktop/            # @visualbrew/desktop — Electron + React + Tailwind 浅/深色桌面画廊与网页抓样注入
 ├── docs/
 │   └── v1_architecture_mvp.md

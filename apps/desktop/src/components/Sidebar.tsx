@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  BookOpen,
   Camera,
   Check,
   Code2,
@@ -47,6 +48,7 @@ interface SidebarProps {
   onToggleTheme: () => void;
   onChangeFilter: (next: ActiveFilter) => void;
   onOpenSettings: () => void;
+  onOpenDictionary: () => void;
   onResumeMedia: () => void;
   isProcessingMedia: boolean;
   onToast: (msg: string) => void;
@@ -61,6 +63,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onToggleTheme,
   onChangeFilter,
   onOpenSettings,
+  onOpenDictionary,
   onResumeMedia,
   isProcessingMedia,
   onToast,
@@ -125,6 +128,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </span>
           </button>
 
+          <button onClick={onOpenDictionary} className={navBtn(false)}>
+            <span className="flex items-center gap-2.5">
+              <BookOpen className="w-4 h-4 text-violet-500" />
+              视觉词典
+            </span>
+          </button>
           <div className="space-y-1.5">
             <button
               onClick={() => onChangeFilter({ status: 'inbox' })}

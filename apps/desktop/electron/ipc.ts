@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {
   type AddCardInput,
+  type DictionaryChange,
   type BreakdownReview,
   type EnrichCardPatch,
   type EnrichOptions,
@@ -29,6 +30,7 @@ import {
 import type { ShortcutUpdateResult } from './shortcut.js';
 
 export interface DesktopIpcContext {
+  getPairingCode: () => string | undefined;
   getCore: () => VisualBrewCore;
   switchLibrary: (newPath: string) => Promise<void>;
   enqueueMediaProcessing: (options?: ProcessMediaOptions) => void;
@@ -46,6 +48,7 @@ When the user mentions VisualBrew, lightly organizing their visual inbox, recall
 - Search: \`vbrew search --q "<keywords>" [--color <family>] --json\`
 - Read card + original file paths: \`vbrew get <id> --json\`
 - Read video lessons and corrections with \`vbrew breakdown <id> --json\`. Only start a new analysis on request, following Workflow B in the installed skill.
+- Read web and image lessons with \`vbrew regions <id> --json\`. Check the original hash and personal edits before reusing a region.
 - Check visual terms with \`vbrew terms --json\`. Respect \`concept_reviews\`, separate observations from judgments and optional suggestions, and treat comparison links as alternatives.
 - High-density frames for a range: \`vbrew frames <id> --range "00:05-00:08" --fps 4 --json\`
 - Light organize (patch-only with conflict guard, no recipe required): \`vbrew enrich <id> --title "..." --plain-memory "..." --tags "a,b" --concepts "x,y" --timestamps-file <file> --append-timestamps --elapsed-ms <ms> --expected-recipe-hash <hash> --json\`
@@ -348,6 +351,19 @@ export function registerIpcHandlers(ctx: DesktopIpcContext): void {
     return { ...rec, web_tokens_data: webTokensData };
   });
 
+  ipcMain.handle('dictionary:get', (_e, cardId?: string) => ctx.getCore().getDictionary(cardId));
+  ipcMain.handle('dictionary:change', async (_e, change: DictionaryChange) => {
+    await ctx.getCore().changeDictionary(change);
+    ctx.notifyLibraryChanged('dictionary');
+  });
+
+  ipcMain.handle('regions:get', (_e, cardId: string) => ctx.getCore().getRegions(cardId));
+  ipcMain.handle('regions:review', async (_e, cardId: string, id: string,
+    expected: BreakdownReview | null, review: BreakdownReview) => {
+    const updated = await ctx.getCore().changeRegions(cardId, { action: 'review', id, expected, review });
+    ctx.notifyLibraryChanged('region-review');
+    return updated;
+  });
   ipcMain.handle('breakdown:get', (_e, cardId: string) => ctx.getCore().getBreakdown(cardId));
   ipcMain.handle('breakdown:review', async (_e, cardId: string, id: string,
     expected: BreakdownReview | null, review: BreakdownReview) => {
@@ -472,12 +488,20 @@ export function registerIpcHandlers(ctx: DesktopIpcContext): void {
     return ctx.getCore().getStats({ skipSync });
   });
 
+  ipcMain.handle('browser:copyPairingCode', () => {
+    const code = ctx.getPairingCode();
+    if (!code) return false;
+    clipboard.writeText(code);
+    return true;
+  });
+
   ipcMain.handle('library:getInfo', () => {
     const core = ctx.getCore();
     const config = core.getConfig();
     return {
       library_path: core.libraryPath,
       portable_cli: portableCliPath(),
+      browser_ready: Boolean(ctx.getPairingCode()),
       config,
       auth_status: inspectCookiesFileSites(config.yt_dlp_cookies_file),
       agent_skills_installed: inspectInstalledAgentSkills(),

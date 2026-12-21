@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640" viewBox="0 0 960 640">
+  <title>Lunar calendar cover · original with a layout brief</title>
+  <defs>
+    <radialGradient id="moon" cx=".26" cy=".22" r=".78">
+      <stop stop-color="#f4faff"/><stop offset=".52" stop-color="#a3c7e9"/><stop offset="1" stop-color="#405f91"/>
+    </radialGradient>
+    <clipPath id="disc"><circle cx="656" cy="310" r="180"/></clipPath>
+  </defs>
+  <rect width="960" height="640" fill="#161e35"/>
+  <circle cx="656" cy="310" r="180" fill="url(#moon)"/>
+  <g clip-path="url(#disc)">
+    <path fill="#7199c7" opacity=".32" d="M485 209Q540 258 567 228T646 268T599 348T550 395T490 379Z"/>
+    <circle cx="545" cy="297" r="24" fill="#5e83a5" opacity=".34"/>
+    <circle cx="586" cy="403" r="14" fill="#406a9c" opacity=".42"/>
+    <circle cx="778" cy="275" r="176" fill="#1e2b49"/>
+  </g>
+  <circle cx="656" cy="310" r="180" fill="none" stroke="#c0e6ff" stroke-opacity=".35"/>
+</svg>
