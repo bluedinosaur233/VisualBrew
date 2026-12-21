@@ -182,7 +182,7 @@ export function SegmentPanel({ record, videoRef, playback, onSaved, onToast, cas
         ref.original ? '原件 ' + ref.original : '本地原件缺失，请先检查媒体状态。',
         '按需取样 vbrew frames ' + fm.id + ' --segment ' + s.id + ' --fps 4 --json',
         '按需导出 vbrew clip ' + fm.id + ' --segment ' + s.id + ' --json',
-      ].filter(Boolean).join('\n'));
+      ].filter(Boolean).join('\n'), true);
       onToast('已复制片段引用和个人取舍');
     } catch (e) {
       onToast(e instanceof Error ? e.message : String(e));

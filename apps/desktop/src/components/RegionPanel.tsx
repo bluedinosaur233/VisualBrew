@@ -123,8 +123,8 @@ function RegionLesson({ record, entry: e, cases, selected, select, stale, locate
       onToast('已保存个人修改');
     } catch (err) { onToast(String(err)); } finally { setBusy(false); }
   };
-  const copy = async (text: string) => {
-    try { await window.visualbrew.copyText(text); onToast('已复制'); }
+  const copy = async (text: string, agentPrompt = false) => {
+    try { await window.visualbrew.copyText(text, agentPrompt); onToast('已复制'); }
     catch (err) { onToast(String(err)); }
   };
   const reference = [
@@ -169,9 +169,9 @@ function RegionLesson({ record, entry: e, cases, selected, select, stale, locate
       </fieldset>
       <button className={button} disabled={!value.description.trim()} onClick={() => copy(value.description)}>复制描述</button>
       <button className={button + ' bg-violet-500/10'} disabled={stale || !value.description.trim()}
-        onClick={() => copy(reference)}>引用区域与取舍</button>
+        onClick={() => copy(reference, true)}>引用区域与取舍</button>
       {fm.type === 'web' && <button disabled={stale} className={button} onClick={() => copy(reference +
-        '\n按需整理一份新项目 DESIGN.md，标清局部取样、全局统计、字体证据和待核实项。')}>复制 DESIGN.md 指令</button>}
+        '\n按需整理一份新项目 DESIGN.md，标清局部取样、全局统计、字体证据和待核实项。', true)}>复制 DESIGN.md 指令</button>}
     </div>
   </article>;
 }

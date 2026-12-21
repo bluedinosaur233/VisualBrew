@@ -72,7 +72,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const handleCopyInboxPrompt = async (e: React.MouseEvent) => {
     e.stopPropagation();
-    await window.visualbrew.copyText(buildInboxAgentPrompt());
+    await window.visualbrew.copyText(buildInboxAgentPrompt(), true);
     setCopiedInbox(true);
     onToast('已复制「轻整理 VisualBrew 收件箱」指令，可直接粘贴给任意 Coding Agent');
     setTimeout(() => setCopiedInbox(false), 1800);
@@ -88,7 +88,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const pendingTotal =
     (stats?.pending_media ?? 0) + (stats?.pending_desktop ?? 0);
   const toolsHealthy =
-    doctor?.tools.ffmpeg.available && doctor?.tools.ytDlp.available;
+    doctor?.tools.ffmpeg.available && doctor.tools.ffprobe.available && doctor.tools.ytDlp.available;
 
   const navBtn = (active: boolean) =>
     `w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-[13px] transition-colors cursor-pointer ${

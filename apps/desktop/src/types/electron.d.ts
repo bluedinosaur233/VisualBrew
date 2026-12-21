@@ -194,6 +194,7 @@ export interface DesktopAgentSkillState {
 }
 
 export interface LibraryInfo {
+  portable_cli?: string;
   browser_ready: boolean;
   library_path: string;
   config: {
@@ -285,7 +286,7 @@ export interface VisualBrewBridge {
   getAgentsSnippet: () => Promise<string>;
   openExternal: (url: string) => Promise<void>;
   revealPath: (filePath: string) => Promise<unknown>;
-  copyText: (text: string) => Promise<boolean>;
+  copyText: (text: string, agentPrompt?: boolean) => Promise<boolean>;
   openQuickCapture: () => Promise<boolean>;
   closeQuickCapture: () => Promise<boolean>;
   updateGlobalShortcut: (accelerator: string) => Promise<ShortcutUpdateResult>;

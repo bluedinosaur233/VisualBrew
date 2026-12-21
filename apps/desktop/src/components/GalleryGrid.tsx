@@ -9,6 +9,7 @@ interface GalleryGridProps {
   onSelectCard: React.ComponentProps<typeof CardTile>['onSelect'];
   onRetryMedia: (cardId: string) => void;
   onOpenCapture: () => void;
+  onFirstSetup?: () => void;
   onDropFiles: (files: File[]) => void;
 }
 
@@ -18,6 +19,7 @@ export const GalleryGrid: React.FC<GalleryGridProps> = ({
   onSelectCard,
   onRetryMedia,
   onOpenCapture,
+  onFirstSetup,
   onDropFiles,
 }) => {
   const [dragging, setDragging] = React.useState(false);
@@ -72,26 +74,26 @@ export const GalleryGrid: React.FC<GalleryGridProps> = ({
           </div>
           <div className="space-y-1.5">
             <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
-              还没有匹配的视觉参考卡
+              {onFirstSetup ? '从一张图片开始' : '还没有匹配的视觉参考卡'}
             </h2>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
-              拖入图片/视频、按{' '}
-              <kbd className="px-1.5 py-0.5 rounded bg-zinc-200/80 dark:bg-white/10 text-zinc-800 dark:text-zinc-200 font-mono">
-                Ctrl+Shift+V
-              </kbd>{' '}
-              唤起快速收录浮窗，或在终端用{' '}
-              <code className="px-1.5 py-0.5 rounded bg-zinc-200/80 dark:bg-white/10 text-violet-700 dark:text-violet-300">
-                vbrew add
-              </code>{' '}
-              随时收藏。
-            </p>
+            {onFirstSetup ? (
+              <div className="text-xs text-zinc-600 dark:text-zinc-300 leading-6">
+                <p>拖入图片，在顶部搜索文件名，打开卡片点「复制给 Agent 参考」。</p>
+                <p>左下角可打开素材库。图片无需视频工具，也可以直接交给 Agent。</p>
+                <button onClick={onFirstSetup} className="text-violet-600 dark:text-violet-300 hover:underline cursor-pointer">
+                  打开设置，切换目录、安装或更新 Skill、按需配置视频工具
+                </button>
+              </div>
+            ) : (
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">试试其他关键词或清除筛选条件。</p>
+            )}
           </div>
           <button
             onClick={onOpenCapture}
             className="px-4 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-medium flex items-center gap-1.5 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            <span>立即收录第一张参考卡</span>
+            <span>{onFirstSetup ? '立即收录第一张参考卡' : '收录参考卡'}</span>
           </button>
         </div>
       ) : (

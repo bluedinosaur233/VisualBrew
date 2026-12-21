@@ -270,6 +270,7 @@ const MainGalleryApp: React.FC = () => {
         <GalleryGrid
           cards={cards}
           loading={loading}
+          onFirstSetup={stats?.total === 0 ? () => setSettingsOpen(true) : undefined}
           onSelectCard={(card, segment, region) => {
             setSelectedCardId(card.id); setSelectedSegment(segment); setSelectedRegion(region);
           }}

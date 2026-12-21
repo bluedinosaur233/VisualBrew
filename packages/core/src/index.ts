@@ -4,6 +4,7 @@ export * from './browser-input.js';
 export * from './visual-terms.js';
 export * from './fs-utils.js';
 export * from './paths.js';
+export * from './agent-cli.js';
 export * from './config.js';
 export * from './colors.js';
 export * from './url-classifier.js';

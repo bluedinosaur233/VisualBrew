@@ -90,9 +90,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setInstallingTools(true);
     onToast('正在后台下载便携版 ffmpeg / yt-dlp 到 ~/.visualbrew/bin/，请稍候...');
     try {
-      await window.visualbrew.installPortableTools();
+      const { doctor } = await window.visualbrew.installPortableTools();
       await onRefreshAll();
-      onToast('媒体工具检查/安装流程已完成');
+      const missing = Object.values(doctor.tools).filter(tool => !tool.available);
+      onToast(missing.length
+        ? `仍缺少 ${missing.map(tool => tool.name).join('、')}，请检查网络后重试或手动安装`
+        : '视频工具已就绪，可在卡片中补做缺失媒体');
     } catch (err) {
       onToast(`安装失败：${err instanceof Error ? err.message : String(err)}`);
     } finally {
@@ -326,6 +329,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </h2>
           <button
             onClick={onClose}
+            aria-label="关闭设置"
             className="p-1 rounded-lg hover:bg-zinc-200/70 dark:hover:bg-white/[0.08] text-zinc-500 dark:text-zinc-400 cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -447,7 +451,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
 
             <div className="flex items-center justify-between gap-2 bg-white dark:bg-black/30 rounded-lg px-3 py-2 border border-zinc-200 dark:border-white/[0.06]">
-              <span className="text-xs font-mono text-zinc-700 dark:text-zinc-300 truncate">
+              <span className="text-xs font-mono text-zinc-700 dark:text-zinc-300 break-all select-text">
                 {libraryInfo?.library_path || 'Loading...'}
               </span>
               <button
@@ -519,7 +523,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {renderToolRow('yt-dlp', doctor?.tools.ytDlp)}
             </div>
 
-            <div className="text-[11px] text-zinc-500 font-mono">
+            {doctor && Object.values(doctor.tools).some(tool => !tool.available) && (
+              <div className="text-xs leading-5 text-amber-800 dark:text-amber-300">
+                {(!doctor.tools.ffmpeg.available || !doctor.tools.ffprobe.available) && (
+                  <p>缺少 ffmpeg 或 ffprobe，视频信息、预览、分镜、抽帧和剪辑可能不可用。</p>
+                )}
+                {!doctor.tools.ytDlp.available && <p>缺少 yt-dlp，无法下载在线视频。</p>}
+                <p>图片收藏、搜索和引用不受影响。可一键安装，或手动放入下方目录并重启，再打开卡片点「补做缺失媒体」。</p>
+              </div>
+            )}
+            <div className="text-[11px] text-zinc-500 font-mono select-text break-all">
               便携工具目录：{doctor?.portable_bin_dir}
             </div>
 
@@ -685,6 +698,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               Skill 让 Agent 默认只做轻整理（标题、记忆词、标签、位置、候选概念），想学时再按需拆解，引用时优先给原件。更新后同步已安装的副本即可。
             </p>
 
+            {libraryInfo?.portable_cli && (
+              <div className="text-xs text-zinc-600 dark:text-zinc-300 leading-5">
+                <p>便携版已在引用指令中写入 CLI 路径。退出画廊后仍可使用，移动程序后请更新 Skill 并重新复制指令。</p>
+                <code className="select-text break-all">{libraryInfo.portable_cli}</code>
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-2.5">
               {(
                 [
@@ -736,6 +755,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <div className="flex items-center gap-1.5">
                       <button
                         onClick={() => void handleSetupSkill(item.id)}
+                        aria-label={`安装或更新 ${item.name} Skill`}
                         className={`flex-1 h-7 px-2 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
                           isOutdated
                             ? 'bg-amber-500 hover:bg-amber-400 text-white'

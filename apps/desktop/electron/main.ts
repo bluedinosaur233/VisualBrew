@@ -26,7 +26,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PRELOAD_PATH = path.join(__dirname, 'preload.cjs');
 const RENDERER_INDEX = path.resolve(__dirname, '../dist/index.html');
 const APP_ICON_PATH = path.resolve(__dirname, '../assets/icon.png');
-const DEV_SERVER_URL = process.env.VITE_DEV_SERVER_URL;
+const DEV_SERVER_URL = app.isPackaged ? undefined : process.env.VITE_DEV_SERVER_URL;
 const IS_HEADLESS_SMOKE = process.env.VISUALBREW_DESKTOP_SMOKE === '1';
 
 // Must register privileged scheme before app.whenReady()
@@ -250,21 +250,10 @@ function closeQuickCapture(): void {
   }
 }
 
-function createTrayIcon(): Electron.NativeImage {
-  // Crisp minimal violet/dark brew drop icon encoded as inline SVG data URL
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
-    <rect width="32" height="32" rx="8" fill="#14141F"/>
-    <circle cx="16" cy="16" r="9" fill="#7C3AED"/>
-    <circle cx="13" cy="13" r="3" fill="#DDD6FE" fill-opacity="0.85"/>
-  </svg>`;
-  const dataUrl = `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
-  return nativeImage.createFromDataURL(dataUrl).resize({ width: 16, height: 16 });
-}
-
 function setupTray(): void {
   if (IS_HEADLESS_SMOKE) return;
   try {
-    tray = new Tray(createTrayIcon());
+    tray = new Tray(nativeImage.createFromPath(APP_ICON_PATH).resize({ width: 16, height: 16 }));
     tray.setToolTip('VisualBrew — Visual Reference Library');
     const menu = Menu.buildFromTemplate([
       {

@@ -103,7 +103,8 @@ async function check(win) {
   };
   let copied = '';
   ipcMain.removeHandler('clipboard:writeText');
-  ipcMain.handle('clipboard:writeText', (_, value) => { copied = value; });
+  let agentPrompt = false;
+  ipcMain.handle('clipboard:writeText', (_, value, agent) => { copied = value; agentPrompt = agent; });
   await js(`
     window.one = s => [...document.querySelectorAll(s)].find(e => e.getClientRects().length && !e.closest('[inert]'));
     window.btn = s => [...document.querySelectorAll('button')].find(e => e.innerText.includes(s) && e.getClientRects().length && !e.closest('[inert]'));
@@ -126,6 +127,15 @@ async function check(win) {
   await sleep(200);
   assert.match(copied, /只借鉴温度数字的层级/);
   assert.match(copied, /"y":6702/);
+  assert.equal(agentPrompt, true);
+  await js('btn("复制 DESIGN.md 指令").click()');
+  await sleep(200);
+  assert.match(copied, /DESIGN\.md/);
+  assert.equal(agentPrompt, true);
+  await js('btn("复制描述").click()');
+  await sleep(200);
+  assert.equal(copied, '只借鉴温度数字的层级');
+  assert.equal(agentPrompt, false);
   win.setSize(1320, 880);
   win.webContents.invalidate();
   await sleep(700);

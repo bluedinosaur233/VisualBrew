@@ -17,6 +17,8 @@
     "build:cli": "npm run build -w @visualbrew/cli",
     "build:desktop": "npm run build -w @visualbrew/desktop",
     "build:exe": "node scripts/build-win-launcher.mjs",
+    "package:win": "npm run build:core && npm run build:cli && npm run build:desktop && node scripts/package-win.mjs",
+    "test:win": "node tests/portable-win.mjs",
     "test": "npm run test -w @visualbrew/core && npm run test -w @visualbrew/cli",
     "test:core": "npm run test -w @visualbrew/core",
     "test:cli": "npm run test -w @visualbrew/cli",

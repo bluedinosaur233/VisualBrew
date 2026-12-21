@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { atomicWriteFileSync, sha256Hex } from '@visualbrew/core';
+import { agentInstructions, atomicWriteFileSync, readAgentSkill, sha256Hex } from '@visualbrew/core';
 
 export type ManagedAgentTarget =
   | 'antigravity'
@@ -58,7 +58,7 @@ export interface SetupAgentResult {
   agents_md_snippet: string;
 }
 
-export const AGENTS_MD_SNIPPET = `## VisualBrew Visual Reference Library
+export const AGENTS_MD_SNIPPET = agentInstructions(`## VisualBrew Visual Reference Library
 When the user mentions VisualBrew, lightly organizing their visual inbox, recalling a saved video/web/image/prompt reference, or reusing a saved reference in new work, use the \`vbrew\` CLI (always with \`--json\`):
 - Inbox: \`vbrew inbox --json\`
 - Search: \`vbrew search --q "<keywords>" [--color <family>] --json\`
@@ -71,7 +71,7 @@ When the user mentions VisualBrew, lightly organizing their visual inbox, recall
 - MP4 with available audio: \`vbrew clip <id> --range "00:05-00:08" --json\`. Use card-local times for all exports.
 - Light organize (patch-only with conflict guard, no recipe required): \`vbrew enrich <id> --title "..." --plain-memory "..." --tags "a,b" --concepts "x,y" --timestamps-file <file> --append-timestamps --elapsed-ms <ms> --expected-recipe-hash <hash> --json\`
 - Capture: \`vbrew add "<url|file|prompt>" [--clip-range "00:12-00:25"] --json\`
-Light organize only adds title, plain memory, tags, verifiable positions and a few candidate concepts; it never overwrites the original prompt, an existing recipe, timestamps or user notes. When reusing a reference, hand over the selected original or clip first. Full workflow instructions are installed in \`skills/visualbrew/SKILL.md\`.`;
+Light organize only adds title, plain memory, tags, verifiable positions and a few candidate concepts; it never overwrites the original prompt, an existing recipe, timestamps or user notes. When reusing a reference, hand over the selected original or clip first. Full workflow instructions are installed in \`skills/visualbrew/SKILL.md\`.`);
 
 export function locateCanonicalSkillPath(): string {
   const here = path.dirname(fileURLToPath(import.meta.url));
@@ -117,7 +117,7 @@ export function inspectAgentSkillsStatus(
   options: { homeDir?: string } = {}
 ): AgentSkillStatusReport {
   const sourcePath = locateCanonicalSkillPath();
-  const sourceContent = fs.readFileSync(sourcePath, 'utf8');
+  const sourceContent = readAgentSkill(sourcePath);
   const sourceHash = sha256Hex(sourceContent).slice(0, 12).toUpperCase();
 
   const entries: AgentSkillStatusEntry[] = [];
@@ -166,7 +166,7 @@ export function syncInstalledAgentSkills(
   options: { dryRun?: boolean; homeDir?: string } = {}
 ): SetupAgentResult {
   const sourcePath = locateCanonicalSkillPath();
-  const content = fs.readFileSync(sourcePath, 'utf8');
+  const content = readAgentSkill(sourcePath);
   const sourceHash = sha256Hex(content).slice(0, 12).toUpperCase();
   const status = inspectAgentSkillsStatus({ homeDir: options.homeDir });
 
@@ -198,7 +198,7 @@ export function setupAgentSkill(
   options: { dryRun?: boolean; homeDir?: string; cwd?: string } = {}
 ): SetupAgentResult {
   const sourcePath = locateCanonicalSkillPath();
-  const content = fs.readFileSync(sourcePath, 'utf8');
+  const content = readAgentSkill(sourcePath);
   const sourceHash = sha256Hex(content).slice(0, 12).toUpperCase();
 
   const targets: Array<ManagedAgentTarget | 'generic'> =

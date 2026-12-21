@@ -431,7 +431,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
   }, [cardId]);
 
   const copyWithFeedback = async (key: string, text: string, toastMsg: string) => {
-    await window.visualbrew.copyText(text);
+    await window.visualbrew.copyText(text, key.startsWith('agent-'));
     setCopiedId(key);
     onToast(toastMsg);
     setTimeout(() => setCopiedId(null), 1600);

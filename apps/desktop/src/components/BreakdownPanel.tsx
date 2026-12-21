@@ -44,7 +44,7 @@ function RequestForm({ record, videoRef, onToast }: Props) {
       return onToast('片段引用已失效，请重新选择');
     }
     try {
-      await window.visualbrew.copyText(buildBreakdownAgentPrompt(fm.id, fm.title, 'video', range, mark?.id));
+      await window.visualbrew.copyText(buildBreakdownAgentPrompt(fm.id, fm.title, 'video', range, mark?.id), true);
       onToast('已复制拆解指令，发给 Agent 执行后这里会自动更新');
     } catch (e) {
       onToast(message(e));
@@ -223,7 +223,7 @@ function LessonDetail({ entry, record, onToast, onSaved }: Pick<Props, 'record' 
       '创作描述 ' + value.description,
     ].filter(Boolean).join('\n') : value.description;
     try {
-      await window.visualbrew.copyText(text);
+      await window.visualbrew.copyText(text, reference);
       onToast(reference ? '已复制原片区间和个人取舍' : '已复制创作描述');
     } catch (e) {
       onToast(message(e));

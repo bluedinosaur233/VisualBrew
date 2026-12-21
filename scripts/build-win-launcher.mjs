@@ -10,6 +10,7 @@ const ASSETS_DIR = path.join(ROOT, 'apps', 'desktop', 'assets');
 const ICO_PATH = path.join(ASSETS_DIR, 'icon.ico');
 const PNG_PATH = path.join(ASSETS_DIR, 'icon.png');
 const OUT_EXE = path.join(ROOT, 'VisualBrew.exe');
+const portable = process.argv[2] === '--portable' ? process.argv[3] : undefined;
 
 fs.mkdirSync(ASSETS_DIR, { recursive: true });
 
@@ -59,20 +60,22 @@ function encodePngFramesToIco(pngBuffers) {
   return Buffer.concat([header, ...dirEntries, ...pngBuffers.map((p) => p.buf)]);
 }
 
-const sizes = [256, 64, 48, 32, 16];
-const pngFrames = [];
-for (const size of sizes) {
-  const buf = await sharp(Buffer.from(ICON_SVG))
-    .resize(size, size)
-    .png()
-    .toBuffer();
-  pngFrames.push({ size, buf });
-  if (size === 256) {
-    fs.writeFileSync(PNG_PATH, buf);
+if (!portable) {
+  const sizes = [256, 64, 48, 32, 16];
+  const pngFrames = [];
+  for (const size of sizes) {
+    const buf = await sharp(Buffer.from(ICON_SVG))
+      .resize(size, size)
+      .png()
+      .toBuffer();
+    pngFrames.push({ size, buf });
+    if (size === 256) {
+      fs.writeFileSync(PNG_PATH, buf);
+    }
   }
+  fs.writeFileSync(ICO_PATH, encodePngFramesToIco(pngFrames));
+  console.log(`Generated icon: ${ICO_PATH}`);
 }
-fs.writeFileSync(ICO_PATH, encodePngFramesToIco(pngFrames));
-console.log(`Generated icon: ${ICO_PATH}`);
 
 // 2. Compile silent Windows GUI launcher (VisualBrew.exe)
 if (process.platform !== 'win32') {
@@ -87,6 +90,18 @@ const cscCandidates = [
 const cscPath = cscCandidates.find((p) => fs.existsSync(p));
 if (!cscPath) {
   throw new Error('Could not find .NET Framework csc.exe on this Windows machine.');
+}
+
+if (portable) {
+  for (const cli of [false, true]) {
+    const exe = path.join(portable, cli ? 'vbrew.exe' : 'VisualBrew.exe');
+    execFileSync(cscPath, [
+      '/nologo', '/optimize+', '/codepage:65001', `/win32icon:${ICO_PATH}`, `/out:${exe}`,
+      ...(cli ? ['/target:exe', '/define:CLI'] : ['/target:winexe', '/reference:System.Windows.Forms.dll']),
+      path.join(ROOT, 'scripts', 'portable.cs'),
+    ], { stdio: 'inherit' });
+  }
+  process.exit(0);
 }
 
 const csSource = `
