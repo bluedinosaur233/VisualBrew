@@ -20,7 +20,7 @@ import {
 
 interface CardTileProps {
   card: CardSummary;
-  onSelect: (card: CardSummary, segment?: SegmentMatch) => void;
+  onSelect: (card: CardSummary, segment?: SegmentMatch, regionId?: string) => void;
   onRetryMedia: (cardId: string) => void;
 }
 
@@ -51,7 +51,7 @@ export const CardTile: React.FC<CardTileProps> = ({
 
   return (
     <div
-      onClick={() => onSelect(card, card.segment_matches?.[0])}
+      onClick={() => onSelect(card, card.segment_matches?.[0], card.region_matches?.[0]?.id)}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       className="break-inside-avoid mb-4 group relative rounded-xl overflow-hidden bg-white dark:bg-[#12121A] border border-zinc-200/85 dark:border-white/[0.07] hover:border-violet-400/70 dark:hover:border-violet-500/45 shadow-sm hover:shadow-lg hover:shadow-zinc-900/10 dark:hover:shadow-black/40 transition-all duration-200 cursor-pointer"
@@ -248,6 +248,12 @@ export const CardTile: React.FC<CardTileProps> = ({
           )}
         </div>
 
+        {card.region_matches?.map(r => (
+          <button key={r.id} onClick={e => { e.stopPropagation(); onSelect(card, undefined, r.id); }}
+            className="block w-full text-left rounded-md p-2 bg-violet-500/10 hover:bg-violet-500/20 text-violet-800 dark:text-violet-200 text-xs cursor-pointer truncate">
+            定位区域 · {r.name}
+          </button>
+        ))}
         {card.segment_matches?.map((s, index) => (
           <button
             key={s.id ?? index}
@@ -273,10 +279,10 @@ export const CardTile: React.FC<CardTileProps> = ({
             )}
           </button>
         ))}
-        {card.match_reasons && card.match_reasons.some((r) => r.field !== 'segment') ? (
+        {card.match_reasons && card.match_reasons.some((r) => r.field !== 'segment' && r.field !== 'region') ? (
           <div className="space-y-0.5">
             {card.match_reasons
-              .filter((r) => r.field !== 'segment')
+              .filter((r) => r.field !== 'segment' && r.field !== 'region')
               .slice(0, 2)
               .map((reason, idx) => (
                 <p

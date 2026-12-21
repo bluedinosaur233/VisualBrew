@@ -12,6 +12,7 @@ VisualBrew 是一个面向 Vibe Coding 与 AI 视觉创作时代的**开源、�
 
 ## 核心能力（v0.1）
 
+- **[网页与图片的区域拆解](docs/region_breakdown.md)**。在原图上框选，核对局部样式，写下想借鉴和避免的细节。可从搜索结果或视觉词典回到选区。
 - **全类型参考收录**：支持网页 URL（Electron 离屏全页截图、CSS 色值与字体候选、局部渲染字体采样）、B 站 / YouTube / X 视频（支持全片与 `--clip-range` 精彩片段模式、自动生成 `preview.webm` 与时间码分镜故事板）、本地图片/剪贴板粘贴、以及生图提示词分类（`diffusion` / `code_art` / `design_ui` / `photo_real`）。
 - **[个人视觉词典](docs/visual_dictionary.md)** 支持从中英文术语和画面描述查找案例，比较不同作品的片段与选区，并将已确认案例保存到默认参考板。
 - **[收藏视频片段](docs/video_segments.md)**：从播放器标记起止时间，按备注找回镜头、循环观看并复制给 Agent。同一视频上的多个标记共享一份原件。

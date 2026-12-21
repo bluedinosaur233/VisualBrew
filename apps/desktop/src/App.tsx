@@ -67,6 +67,7 @@ const MainGalleryApp: React.FC = () => {
 
   const [selectedCardId, setSelectedCardId] = React.useState<string | null>(null);
   const [selectedSegment, setSelectedSegment] = React.useState<SegmentMatch>();
+  const [selectedRegion, setSelectedRegion] = React.useState<string>();
   const [dictionary, setDictionary] = React.useState<string | null>(null);
   const [captureOpen, setCaptureOpen] = React.useState(false);
   const [settingsOpen, setSettingsOpen] = React.useState(false);
@@ -269,7 +270,9 @@ const MainGalleryApp: React.FC = () => {
         <GalleryGrid
           cards={cards}
           loading={loading}
-          onSelectCard={(card, segment) => { setSelectedCardId(card.id); setSelectedSegment(segment); }}
+          onSelectCard={(card, segment, region) => {
+            setSelectedCardId(card.id); setSelectedSegment(segment); setSelectedRegion(region);
+          }}
           onRetryMedia={(id) => void handleResumeMedia(id)}
           onOpenCapture={() => setCaptureOpen(true)}
           onDropFiles={(files) => void handleDropFiles(files)}
@@ -283,6 +286,7 @@ const MainGalleryApp: React.FC = () => {
           inactive={dictionary !== null}
           onOpenDictionary={setDictionary}
           initialSegment={selectedSegment}
+          initialRegion={selectedRegion}
           onClose={() => setSelectedCardId(null)}
           onChanged={() => void refreshCardsAndStats()}
           onToast={showToast}

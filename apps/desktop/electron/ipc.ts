@@ -43,6 +43,7 @@ When the user mentions VisualBrew, lightly organizing their visual inbox, recall
 - Search: \`vbrew search --q "<keywords>" [--color <family>] --json\`
 - Read card + original file paths: \`vbrew get <id> --json\`
 - Read video lessons and corrections with \`vbrew breakdown <id> --json\`. Only start a new analysis on request, following Workflow B in the installed skill.
+- Read web and image lessons with \`vbrew regions <id> --json\`. Check the original hash and personal edits before reusing a region.
 - Check visual terms with \`vbrew terms --json\`. Respect \`concept_reviews\`, separate observations from judgments and optional suggestions, and treat comparison links as alternatives.
 - High-density frames for a range: \`vbrew frames <id> --range "00:05-00:08" --fps 4 --json\`
 - Light organize (patch-only with conflict guard, no recipe required): \`vbrew enrich <id> --title "..." --plain-memory "..." --tags "a,b" --concepts "x,y" --timestamps-file <file> --append-timestamps --elapsed-ms <ms> --expected-recipe-hash <hash> --json\`
@@ -350,6 +351,13 @@ export function registerIpcHandlers(ctx: DesktopIpcContext): void {
     ctx.notifyLibraryChanged('dictionary');
   });
 
+  ipcMain.handle('regions:get', (_e, cardId: string) => ctx.getCore().getRegions(cardId));
+  ipcMain.handle('regions:review', async (_e, cardId: string, id: string,
+    expected: BreakdownReview | null, review: BreakdownReview) => {
+    const updated = await ctx.getCore().changeRegions(cardId, { action: 'review', id, expected, review });
+    ctx.notifyLibraryChanged('region-review');
+    return updated;
+  });
   ipcMain.handle('breakdown:get', (_e, cardId: string) => ctx.getCore().getBreakdown(cardId));
   ipcMain.handle('breakdown:review', async (_e, cardId: string, id: string,
     expected: BreakdownReview | null, review: BreakdownReview) => {

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640" viewBox="0 0 960 640">
+  <title>Lunar calendar cover · original reference</title>
+  <defs>
+    <radialGradient id="moon" cx=".28" cy=".2" r=".82">
+      <stop stop-color="#fff4d8"/><stop offset=".6" stop-color="#efb07f"/><stop offset="1" stop-color="#ab5862"/>
+    </radialGradient>
+    <pattern id="stars" width="173" height="219" patternUnits="userSpaceOnUse">
+      <circle cx="39" cy="70" r="1.1" fill="#f5f2ff"/>
+      <circle cx="119" cy="203" r="1.8" fill="#eee1c1" opacity=".48"/>
+    </pattern>
+    <mask id="phase">
+      <rect width="960" height="640" fill="white"/>
+      <circle cx="759" cy="275" r="176" fill="black"/>
+    </mask>
+  </defs>
+  <rect width="960" height="640" fill="#1c203b"/>
+  <rect width="960" height="640" fill="url(#stars)"/>
+  <circle cx="640" cy="310" r="180" fill="url(#moon)" mask="url(#phase)"/>
+  <ellipse cx="640" cy="310" rx="252" ry="73" fill="none" stroke="#f8b58f" stroke-opacity=".7" transform="rotate(-24 640 310)"/>
+  <circle cx="410" cy="412" r="6" fill="#ffeac9"/>
+</svg>

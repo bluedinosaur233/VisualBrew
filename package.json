@@ -19,6 +19,7 @@
     "test": "npm run test -w @visualbrew/core && npm run test -w @visualbrew/cli",
     "test:core": "npm run test -w @visualbrew/core",
     "test:cli": "npm run test -w @visualbrew/cli",
+    "test:regions": "node tests/regions-desktop.mjs",
     "test:e2e": "node tests/e2e-acceptance.mjs",
     "eval:search": "node benchmarks/search/run-eval.mjs",
     "dev:desktop": "npm run dev -w @visualbrew/desktop",

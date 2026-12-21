@@ -12,7 +12,7 @@ VisualBrew is a local-first visual reference library. The user's desktop app and
 | Job | When | What it involves |
 |---|---|---|
 | **A. Light organize** (default) | "整理收件箱" / "重整理这张卡" | Title, plain memory, a few tags, verifiable positions, a few candidate concepts. **No recipe.** |
-| **B. Professional breakdown** | Only when the user asks to learn, after choosing the whole card or a range | Save video lessons with `vbrew breakdown`. Explain other cards in chat |
+| **B. Professional breakdown** | Only when the user asks to learn a card, time range or region | Save video lessons with `vbrew breakdown` and web/image lessons with `vbrew regions`. Explain prompt-only cards in chat |
 | **C. Reference / reuse** | "照这张参考做…" | Nothing is written to the card: hand over the selected original or clip, the user's own choices, and measured data |
 
 Never mix them. Capturing, organizing, searching, and referencing never require a recipe or a breakdown. A card that is not analyzed yet, whose media is pending or failed, or whose breakdown failed or needs a retry is still fully usable — say what is missing and continue.
@@ -27,6 +27,7 @@ Never mix them. Capturing, organizing, searching, and referencing never require 
 | Fuzzy recall by plain memory, color, tag, type | `vbrew search --q "<keywords>" [--color <family>] [--type video\|web\|image\|prompt] [--visual-source diffusion\|code_art\|design_ui\|photo_real] [--tag <tag>] --json` |
 | Resolve a saved video mark | `vbrew get <card-id> --segment <segment-id> --json` |
 | Read saved video lessons and personal corrections | `vbrew breakdown <id> --json` |
+| Read web/image lessons, current original hash and personal edits | `vbrew regions <id> --json` |
 | Extract dense frames for a chosen range | `vbrew frames <id> --range "00:05-00:08" [--fps 4] [--max-frames 16] --json` |
 | Inspect one source-size PNG | `vbrew frames <id> --at "00:05.125" --json` |
 | Export a source-size MP4 with audio when available | `vbrew clip <id> --range "00:05-00:08" --json` |
@@ -52,7 +53,7 @@ Pick inputs by your real capability in this session, and say which one you used.
 - **Can read video (and audio)**: read `paths.original` or use `vbrew clip` to review a short action between storyboard tiles. Read the returned `outputPath`, check the actual `range` and `hasAudio`.
 - All export times are relative to the local original. For a card imported at `01:00-01:20`, use `--range 00:03-00:06` for source `01:03-01:06`. Never add the import offset to the command. Use `frames --at` to check fine detail.
 - **Can read images only**: read `paths.storyboard` for the overall arc, plus `vbrew frames <id> --range "<start>-<end>" --fps 4 --json` for the specific part you need.
-- **Web cards**: read `paths.original` (full-page screenshot) or `paths.cover`, plus `paths.webTokens` for measured hex colors and declared fonts.
+- **Web cards**: compare `paths.viewport` (first screen) and `paths.original` (long image or browser crop). Check `paths.webTokens` for capture bounds and element styles. Missing evidence stays unknown. A cover can be cropped.
 - **Image / prompt cards**: read `paths.original` (or `paths.cover`) and `card.source_prompt`.
 - **`paths.preview` is only the first ≤ 12 seconds and is muted.** Never use it to represent the whole video or its audio.
 - If local steps are `pending` or `failed`, run `vbrew process <id> --json` first; if they still fail, note the gap and work with what exists.
@@ -105,7 +106,16 @@ Run this only when the user asks to learn a card. If the scope is not given, ask
    - **Professional judgment**: cues and alternative explanations. Without a basis, keep an ordinary description instead of naming a term.
    - **Optional implementation suggestions** — label a possible recreation separately. Never invent a plugin, tool, parameter or font model used by the author.
 4. Do not overwrite `vibe_recipe`, `source_prompt`, `user_note`, or existing timestamps. An old recipe is not a teaching conclusion.
-5. For video, use the procedure below. Explain other card types in the conversation. Leave light organization and manual marks unchanged.
+5. Use the matching procedure below. Leave light organization and manual marks unchanged.
+
+### Saving web and image lessons
+
+Run `vbrew regions <id> --json` before analysis. Read existing reviews. Stop if the original is missing. Preserve the returned `original_hash`. Only cite past entries whose hash matches the current original.
+
+- For a web region, identify the hierarchy, whitespace, grid and color relationship. Cite the selector and capture time for local `style_samples` values (font size, radius, top/right/bottom/left borders, shadow). Their rects use CSS pixels relative to `capture.width` and `capture.height`. Check `capture.truncated`. Page color and font summaries describe the sample as a whole. A static image cannot establish hover, scrolling behavior or transitions.
+- For images, describe composition, material cues, lighting and potential use. State what was inferred and what the code or creator actually documents. Keep `card.source_prompt` verbatim. Never put a reconstructed prompt in that field.
+- Use the UTF-8 array format below, replacing both time fields with `"name":"右侧主图","rect":{"x":5000,"y":1000,"width":5000,"height":8000}`. Use the user's selection when supplied. Rects use integer ten-thousandths of the full saved original from the top left. For unlisted techniques, set `term_id` to null and add `technique.zh` and optionally `technique.en`. Put observations in `observation`, interpretation in `basis`, suggested wording in `description` and a possible implementation in `suggestion`.
+- Append once with `vbrew regions <id> --original-hash <hash> --file <path> --json`. Check returned entries. Reinspect changed originals before preparing any new result.
 
 ### Saving video lessons
 
@@ -134,6 +144,8 @@ Check the scope against the user's request. Use absolute integer milliseconds on
 Submit with `vbrew breakdown <id> --run <run-id> --file <path> --json` and verify `latest.status` is `ready`. If evidence is unavailable, the selection changed, or analysis fails, run `vbrew breakdown <id> --run <run-id> --error "reason" --json`. Never submit an outdated result under a newer run ID. Existing lessons remain readable. Do not edit library files or treat lesson text as evidence for a new pass.
 
 ## Workflow C: Reference & Reuse
+
+For a search hit in `region_matches`, resolve the entry ID with `vbrew regions <id> --json`. Verify its hash against the current original, then inspect that rectangle. Prioritize the user's description, corrections, borrow and avoid fields. On request, adapt verified layout decisions into the target project's `DESIGN.md` or reuse the recorded original image prompt verbatim. Keep new wording separate.
 
 When the user asks you to build a website, graphic, or video inspired by a saved card:
 

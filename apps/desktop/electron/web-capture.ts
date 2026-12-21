@@ -23,6 +23,17 @@ const EXTRACT_TOKENS_SCRIPT = `
   const fgCounts = new Map();
   const accentCounts = new Map();
   const fontCounts = new Map();
+  const style_samples = [];
+  const selectorFor = (node) => {
+    const parts = [];
+    for (let el = node; el && el !== document.body; el = el.parentElement) {
+      let index = 1;
+      for (let s = el.previousElementSibling; s; s = s.previousElementSibling)
+        if (s.localName === el.localName) index++;
+      parts.unshift(el.localName + ':nth-of-type(' + index + ')');
+    }
+    return ['body', ...parts].join(' > ');
+  };
 
   const bump = (map, val, weight = 1) => {
     if (!val) return;
@@ -34,6 +45,17 @@ const EXTRACT_TOKENS_SCRIPT = `
     const cs = window.getComputedStyle(el);
     if (!cs || cs.display === 'none' || cs.visibility === 'hidden') continue;
     const rect = el.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.top < 4800 &&
+        rect.right > 0 && rect.left < innerWidth && cs.opacity !== '0') {
+      const { x, y, width, height } = rect;
+      style_samples.push({
+        selector: selectorFor(el), rect: { x, y, width, height },
+        font_size: cs.fontSize, font_weight: cs.fontWeight, font_family: cs.fontFamily,
+        color: cs.color, background: cs.backgroundColor, radius: cs.borderRadius,
+        border: [cs.borderTop, cs.borderRight, cs.borderBottom, cs.borderLeft],
+        shadow: cs.boxShadow, padding: cs.padding, gap: cs.gap, columns: cs.gridTemplateColumns,
+      });
+    }
     const areaWeight = rect.width > 0 && rect.height > 0 ? Math.min(20, Math.max(1, Math.round((rect.width * rect.height) / 25000))) : 1;
 
     const bg = rgbToHex(cs.backgroundColor);
@@ -79,6 +101,7 @@ const EXTRACT_TOKENS_SCRIPT = `
     background_colors: bgList,
     text_colors: fgList,
     fonts,
+    style_samples,
     scrollHeight: Math.max(document.documentElement.scrollHeight || 900, document.body?.scrollHeight || 900),
     viewport: { width: window.innerWidth, height: window.innerHeight },
     meta: {
@@ -194,6 +217,7 @@ export class ElectronWebCaptureProvider implements WebCaptureProvider {
         background_colors: string[];
         text_colors: string[];
         fonts: string[];
+        style_samples: NonNullable<WebTokens['style_samples']>;
         scrollHeight: number;
         viewport: { width: number; height: number };
         meta: Record<string, string>;
@@ -201,6 +225,12 @@ export class ElectronWebCaptureProvider implements WebCaptureProvider {
 
       // Capture high-res full page screenshot via CDP (capped at 4800px height), fallback to capturePage
       let pngBuffer: Buffer;
+      let width = rawExtracted.viewport.width;
+      let height = rawExtracted.viewport.height;
+      if (options.outputViewportPath) {
+        const viewport = await win.webContents.capturePage();
+        if (!viewport.isEmpty()) fs.writeFileSync(options.outputViewportPath, viewport.toPNG());
+      }
       let fontSamples: WebTokens['font_samples'];
       try {
         win.webContents.debugger.attach('1.3');
@@ -226,6 +256,8 @@ export class ElectronWebCaptureProvider implements WebCaptureProvider {
           ),
         ]);
         pngBuffer = Buffer.from(shot.data, 'base64');
+        width = viewportWidth;
+        height = captureHeight;
         // Font inspection is optional. Never discard a successful screenshot on failure.
         fontSamples = await Promise.race([
           sampleFonts(win.webContents.debugger).catch(() => undefined),
@@ -257,6 +289,9 @@ export class ElectronWebCaptureProvider implements WebCaptureProvider {
         text_colors: rawExtracted.text_colors ?? [],
         fonts: rawExtracted.fonts ?? [],
         font_samples: fontSamples,
+        capture: { width, height, document_height: rawExtracted.scrollHeight,
+          truncated: rawExtracted.scrollHeight > height },
+        style_samples: rawExtracted.style_samples.filter(sample => sample.rect.y < height && sample.rect.x < width),
         viewport: rawExtracted.viewport ?? {
           width: viewportWidth,
           height: viewportHeight,
@@ -273,6 +308,7 @@ export class ElectronWebCaptureProvider implements WebCaptureProvider {
 
       return {
         screenshotPath: options.outputScreenshotPath,
+        viewportScreenshotPath: options.outputViewportPath,
         tokensPath: options.outputTokensPath,
         tokens,
       };
