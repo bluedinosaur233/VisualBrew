@@ -9,6 +9,9 @@ interface Props {
   alt: string;
   cases: VisualCase[];
   initialKey?: string;
+  lessonRect?: RegionRect;
+  clearLesson: () => void;
+  requestLesson: (rect: RegionRect) => void;
   onOpenDictionary: (term: string) => void;
   onToast: (message: string) => void;
 }
@@ -21,7 +24,8 @@ function point(e: React.PointerEvent) {
   return { x: unit((e.clientX - bounds.left) / bounds.width), y: unit((e.clientY - bounds.top) / bounds.height) };
 }
 
-export function RegionViewer({ cardId, url, alt, cases, initialKey, onOpenDictionary, onToast }: Props) {
+export function RegionViewer({ cardId, url, alt, cases, initialKey, lessonRect, clearLesson,
+  requestLesson, onOpenDictionary, onToast }: Props) {
   const [selected, setSelected] = React.useState(initialKey);
   const [drawing, setDrawing] = React.useState(false);
   const [rect, setRect] = React.useState<RegionRect>();
@@ -32,9 +36,9 @@ export function RegionViewer({ cardId, url, alt, cases, initialKey, onOpenDictio
   const highlight = React.useRef<HTMLDivElement>(null);
   const regions = cases.filter(c => c.position.kind === 'region' && c.status !== 'rejected' && !c.unavailable);
   const item = regions.find(c => c.key === selected);
-  const box = drawing ? rect : (item?.position.kind === 'region' ? item.position.rect : null);
+  const box = drawing ? rect : lessonRect ?? (item?.position.kind === 'region' ? item.position.rect : null);
   const focus = () => highlight.current?.scrollIntoView({ block: 'center', inline: 'nearest' });
-  React.useLayoutEffect(() => { if (box && !drawing) focus(); }, [item?.key, drawing]);
+  React.useLayoutEffect(() => { if (box && !drawing) focus(); }, [item?.key, lessonRect, drawing]);
 
   const save = async () => {
     if (!rect || !term) return;
@@ -88,20 +92,23 @@ export function RegionViewer({ cardId, url, alt, cases, initialKey, onOpenDictio
       <input aria-label="区域备注" className={field + ' flex-1'} value={note} placeholder="区域备注（选填）"
         onChange={e => setNote(e.target.value)}/>
       <button className={button} onClick={() => setDrawing(false)}>取消</button>
+      <button className={button} disabled={!rect?.width || !rect.height}
+        onClick={() => rect && requestLesson(rect)}>复制选区拆解指令</button>
       <button className={button + ' bg-violet-500/10'} disabled={!rect?.width || !rect.height || !term}
         onClick={save}>保存区域</button>
     </fieldset> : <div className="flex items-center gap-2">
       <button className={button + ' flex items-center gap-1 shrink-0'} onClick={() => {
         setDrawing(true); setRect(undefined);
       }}><Scan size={14}/>框选区域</button>
-      {!!regions.length && <select aria-label="定位区域" className={field + ' flex-1'} value={item?.key ?? ''}
-        onChange={e => { setSelected(e.target.value); }}>
+      {lessonRect && <button className={button} onClick={() => { clearLesson(); setSelected(''); }}>清除高亮</button>}
+      {!!regions.length && <select aria-label="定位区域" className={field + ' flex-1'} value={lessonRect ? '' : item?.key ?? ''}
+        onChange={e => { clearLesson(); setSelected(e.target.value); }}>
         <option value="">查看原图 · {regions.length} 个标记</option>
         {regions.map(c => <option key={c.key} value={c.key}>
           {resolveVisualTerm(c.term_id)?.zh} · {c.note || c.label}
         </option>)}
       </select>}
-      {item && <button className={button} onClick={() => onOpenDictionary(item.term_id)}>查看同类案例</button>}
+      {!lessonRect && item && <button className={button} onClick={() => onOpenDictionary(item.term_id)}>查看同类案例</button>}
     </div>}
   </section>;
 }

@@ -4,7 +4,7 @@ import { readBreakdown } from './breakdown.js';
 import { atomicWriteFileSync, sha256Hex } from './fs-utils.js';
 import type { VisualBrewCore } from './operations.js';
 import { getItemsRootDir, getLibraryMetaDir } from './paths.js';
-import { readRegions, validRect, type RegionRect } from './regions.js';
+import { readRegions, validRect, type RegionMatch, type RegionRect } from './regions.js';
 import { segmentTimes, videoPositions } from './segments.js';
 import { type CardRecord, type CardType, VisualBrewError } from './types.js';
 import { getRejectedConceptIds, resolveSegmentConcepts, resolveVisualTerm } from './visual-terms.js';
@@ -91,14 +91,14 @@ function caseKey(card: string, pos: CasePosition, term: string) {
   return JSON.stringify([card, pos.kind, ...coords, term]);
 }
 
-function personalFile(lib: Library) {
+function personalFile(lib: Pick<Library, 'libraryPath'>) {
   return path.join(getLibraryMetaDir(lib.libraryPath), 'dictionary.json');
 }
 function boardFile(lib: Library) {
   return path.join(lib.libraryPath, 'boards', 'default.json');
 }
 
-function readPersonal(lib: Library): PersonalData {
+function readPersonal(lib: Pick<Library, 'libraryPath'>): PersonalData {
   const file = personalFile(lib);
   if (!fs.existsSync(file)) return { version: 1, terms: {}, decisions: {}, regions: [] };
   try {
@@ -112,6 +112,24 @@ function readPersonal(lib: Library): PersonalData {
           typeof r.term_id === 'string' && typeof r.card_id === 'string')) return data;
   } catch { /* Never overwrite an unreadable file. */ }
   return invalid('无法读取 dictionary.json，原文件已保留');
+}
+
+// Apply the current decisions once per search, without rereading every card or hashing media.
+export function regionTermResolver(libraryPath: string) {
+  let decisions: PersonalData['decisions'];
+  try { decisions = readPersonal({ libraryPath }).decisions; }
+  catch { decisions = {}; }
+  const replacements = new Map<string, string>();
+  for (const d of Object.values(decisions)) {
+    if (d.status === 'confirmed' && d.correction) replacements.set(d.correction.from, d.correction.term_id);
+  }
+  return (cardId: string, region: RegionMatch) => {
+    if (!region.term_id) return;
+    const key = caseKey(cardId, { kind: 'region', rect: region.rect }, region.term_id);
+    if (decisions[key]?.status === 'rejected' || replacements.has(key)) {
+      region.term_id = replacements.get(key) ?? null;
+    }
+  };
 }
 
 function readBoard(lib: Library): Reference[] {

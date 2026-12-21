@@ -6,6 +6,9 @@ const api = {
   getDictionary: (cardId?: string) => ipcRenderer.invoke('dictionary:get', cardId),
   changeDictionary: (change: unknown) => ipcRenderer.invoke('dictionary:change', change),
   getBreakdown: (cardId: string) => ipcRenderer.invoke('breakdown:get', cardId),
+  getRegions: (cardId: string) => ipcRenderer.invoke('regions:get', cardId),
+  reviewRegion: (cardId: string, id: string, expected: unknown, review: unknown) =>
+    ipcRenderer.invoke('regions:review', cardId, id, expected, review),
   reviewBreakdown: (cardId: string, id: string, expected: unknown, review: unknown) =>
     ipcRenderer.invoke('breakdown:review', cardId, id, expected, review),
   changeSegment: (cardId: string, change: unknown, duration?: number) =>

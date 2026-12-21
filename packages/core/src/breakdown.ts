@@ -16,11 +16,11 @@ export interface BreakdownReview {
   avoid: string;
 }
 
-interface Lesson {
-  start_ms: number;
-  end_ms: number;
+export interface LessonContent {
   observation: string;
   term_id: string | null;
+  // A descriptive title outside the glossary is local to this lesson.
+  technique?: { zh: string; en?: string };
   evidence: string;
   basis: string;
   uncertainty: string;
@@ -31,7 +31,9 @@ interface Lesson {
   suggestion?: string;
 }
 
-export interface BreakdownEntry extends Lesson {
+export interface BreakdownEntry extends LessonContent {
+  start_ms: number;
+  end_ms: number;
   id: string;
   range: string;
   source_range: string | null;
@@ -74,25 +76,37 @@ function nonempty(value: unknown): value is string {
   return typeof value === 'string' && !!value.trim();
 }
 
-function lesson(value: unknown): Lesson {
-  if (!value || typeof value !== 'object') invalid('讲解条目应为对象');
-  const { start_ms, end_ms, observation, term_id, evidence, basis, uncertainty,
-    effect, suitable, unsuitable, description, suggestion } = value as Lesson;
+function lesson(value: unknown) {
+  const content = lessonContent(value);
+  const { start_ms, end_ms } = value as BreakdownEntry;
   if (!Number.isSafeInteger(start_ms) || !Number.isSafeInteger(end_ms) ||
       start_ms < 0 || end_ms <= start_ms) invalid('请用本地原件的整数毫秒标明起止位置');
+  return { start_ms, end_ms, ...content };
+}
+
+export function lessonContent(value: unknown): LessonContent {
+  if (!value || typeof value !== 'object') invalid('讲解条目应为对象');
+  const { observation, term_id, technique, evidence, basis, uncertainty,
+    effect, suitable, unsuitable, description, suggestion } = value as LessonContent;
   if (term_id !== null && (!nonempty(term_id) || resolveVisualTerm(term_id)?.id !== term_id)) {
     invalid('请使用 vbrew terms 的术语 ID，证据不足或词表未收录时填 null');
+  }
+  if (technique !== undefined && (term_id !== null || !technique || !nonempty(technique.zh) ||
+      (technique.en !== undefined && !nonempty(technique.en)))) {
+    invalid('词表外的手法请填 term_id 为 null，并提供 technique.zh，可选 technique.en');
   }
   if (![observation, evidence, basis, uncertainty, effect, suitable, unsuitable, description].every(nonempty)
       || (suggestion !== undefined && typeof suggestion !== 'string')) {
     invalid('请填写画面变化、取样范围、依据、局限、效果、适用和不适用场景、创作描述');
   }
   // Only teaching fields are accepted from agents. IDs and reviews are local.
-  return { start_ms, end_ms, observation, term_id, evidence, basis, uncertainty,
+  return { observation, term_id,
+    ...(technique ? { technique: { zh: technique.zh.trim(), ...(technique.en ? { en: technique.en.trim() } : {}) } } : {}),
+    evidence, basis, uncertainty,
     effect, suitable, unsuitable, description, ...(suggestion ? { suggestion } : {}) };
 }
 
-function validReview(value: BreakdownReview) {
+export function validReview(value: BreakdownReview) {
   return value && nonempty(value.description) &&
     [value.correction, value.borrow, value.avoid].every(v => typeof v === 'string');
 }

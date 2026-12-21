@@ -106,6 +106,7 @@ export function resolveCardMediaPaths(
   const coverCandidate = path.join(derivedDir, 'cover.webp');
   const storyboardCandidate = path.join(derivedDir, 'storyboard.jpg');
   const webTokensCandidate = path.join(derivedDir, 'web_tokens.json');
+  const viewport = path.join(derivedDir, 'viewport.png');
 
   const checkOriginal =
     !mediaStateHint ||
@@ -123,6 +124,7 @@ export function resolveCardMediaPaths(
     mediaDir,
     derivedDir,
     original: checkOriginal ? findOriginalInMediaDir(mediaDir) : null,
+    viewport: checkWebTokens && fileExistsNonEmpty(viewport) ? viewport : null,
     preview:
       checkPreview && fileExistsNonEmpty(previewCandidate)
         ? previewCandidate
