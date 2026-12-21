@@ -23,6 +23,7 @@ import {
   VisualBrewNotFoundError,
 } from './types.js';
 import { deriveColorFamilies, normalizeDominantColors } from './colors.js';
+import { readBrowserCapture } from './browser-capture.js';
 import { type BreakdownChange, inspectVideo, readBreakdown, writeBreakdown } from './breakdown.js';
 import {
   applyConceptReviews,
@@ -169,6 +170,7 @@ export class VisualBrewCore {
       mediaJobMtimeMs = fs.statSync(paths.mediaJobJson).mtimeMs;
     } else if (!mediaJob) {
       mediaJob = createInitialMediaJob({
+        browserTarget: readBrowserCapture(doc.frontmatter.extra_frontmatter?.browser_capture)?.target,
         card_id: cardId,
         card_type: doc.frontmatter.type,
         source_url: doc.frontmatter.source_url,
@@ -209,6 +211,7 @@ export class VisualBrewCore {
       mediaJob ??
       readMediaJob(this.libraryPath, cardId) ??
       createInitialMediaJob({
+        browserTarget: readBrowserCapture(freshDoc.frontmatter.extra_frontmatter?.browser_capture)?.target,
         card_id: cardId,
         card_type: freshDoc.frontmatter.type,
         source_url: freshDoc.frontmatter.source_url,
@@ -262,19 +265,25 @@ export class VisualBrewCore {
           : null
         : classified.source_file;
     const sourcePlatform = input.source_platform ?? classified.source_platform;
+    const capture = readBrowserCapture(input.browser_capture);
+    const linkOnly = capture?.target.kind === 'video' && capture.target.mode === 'link';
     const videoMode =
-      cardType === 'video'
+      cardType === 'video' && !linkOnly
         ? input.video_mode ?? (normalizedClipRange ? 'clip' : classified.video_mode ?? 'full')
         : null;
     const title = (input.title?.trim() || classified.defaultTitle || 'Untitled').trim();
 
-    // Generate unique ID that doesn't collide on disk
-    let cardId = generateCardId(title || sourceUrl || cardType);
-    while (fs.existsSync(getItemDir(this.libraryPath, cardId))) {
+    if (input.browser_capture && !capture) throw new VisualBrewError('INVALID_ARGUMENT', '无效的浏览器收藏');
+    if (capture?.target.kind === 'region' && (!input.region_png?.length || cardType !== 'web')) {
+      throw new VisualBrewError('INVALID_ARGUMENT', '缺少选区截图');
+    }
+    // A lost HTTP response must be safe to retry, even after a desktop restart.
+    let cardId = capture ? 'browser_' + capture.request_id : generateCardId(title || sourceUrl || cardType);
+    while (!capture && fs.existsSync(getItemDir(this.libraryPath, cardId))) {
       cardId = generateCardId(title || sourceUrl || cardType);
     }
 
-    ensureItemStructure(this.libraryPath, cardId);
+    const { itemDir, mediaDir } = ensureItemStructure(this.libraryPath, cardId);
     const now = formatIsoLocalNow();
     const sourcePrompt = (
       input.source_prompt ??
@@ -310,6 +319,7 @@ export class VisualBrewCore {
         organize_elapsed_ms: null,
         has_source_prompt: sourcePrompt.length > 0,
         has_vibe_recipe: vibeRecipe.length > 0,
+        ...(capture ? { extra_frontmatter: { browser_capture: capture } } : {}),
       },
       source_prompt: sourcePrompt,
       vibe_recipe: vibeRecipe,
@@ -321,6 +331,7 @@ export class VisualBrewCore {
     };
 
     const initialJob = createInitialMediaJob({
+      browserTarget: capture?.target,
       card_id: cardId,
       card_type: cardType,
       source_url: sourceUrl,
@@ -333,6 +344,13 @@ export class VisualBrewCore {
     });
 
     const record = await withCardLock(this.libraryPath, cardId, () => {
+      if (capture && fs.existsSync(path.join(itemDir, 'card.md'))) return this.get(cardId);
+      if (initialJob.browser_region && input.region_png) {
+        const started = Date.now();
+        atomicWriteFileSync(path.join(mediaDir, 'original.png'), Buffer.from(input.region_png));
+        initialJob.steps.web_capture.duration_ms = Date.now() - started;
+        initialJob.steps.web_capture.attempts = 1;
+      }
       const savedJob = writeMediaJob(this.libraryPath, initialJob);
       return this.persistCardAndIndex(doc, savedJob);
     });

@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "VisualBrew 快速收藏",
+  "version": "0.1.0",
+  "description": "把网页、选区、图片、选中文字和视频时间点保存到本机 VisualBrew。",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1dmFDzK4gWuRcXriXAEkxfWZd9/Ectr36bbdlI2/xrSS/aDq4nntfeYANu6cmIFiyVh9wg26mkJVs/eL+eUXWXkA/m7u2FhDAMeeTxBc4fwp1rySTuYOOIBSx4HaaDoNlIY4qdhGdr0NQtJtguLzpTscGsCxGdPrWzLKS/2AsYUGPVDretQ7kyHJnvszLKLiRjPtU8/DrjwbvAHzE4Fn93E2LqRePEma7L0af3LqvdsKj/gCkjW7klqgKi0qmiTXXAHnw9Y3ukv16lHczmCDN2pBu5FVf4KwxDWBJPEaW2jZV6zXNZsQDtYGiz/C6ZrE87UiL+8uWKEmNURXheUEdwIDAQAB",
+  "permissions": ["activeTab", "scripting", "contextMenus", "storage"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "action": { "default_title": "收藏到 VisualBrew" },
+  "background": { "service_worker": "background.js" },
+  "icons": { "128": "icon.png" }
+}

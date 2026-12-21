@@ -114,6 +114,7 @@ export interface WebTokens {
 export interface CardDetailRecord {
   card: {
     frontmatter: {
+      extra_frontmatter?: Record<string, unknown>;
       id: string;
       title: string;
       type: CardType;
@@ -208,6 +209,7 @@ export interface DesktopAgentSkillState {
 }
 
 export interface LibraryInfo {
+  browser_ready: boolean;
   library_path: string;
   config: {
     version: 1;
@@ -273,6 +275,7 @@ export interface VisualBrewBridge {
   reindex: (full?: boolean) => Promise<{ total: number; duration_ms: number }>;
   getLibraryStats: (options?: { skipSync?: boolean }) => Promise<LibraryStats>;
   getLibraryInfo: () => Promise<LibraryInfo>;
+  copyPairingCode: () => Promise<boolean>;
   updateLibraryConfig: (patch: Record<string, unknown>) => Promise<LibraryInfo['config']>;
   chooseLibraryDirectory: () => Promise<string | null>;
   chooseFile: (kind?: 'image' | 'media' | 'cookies') => Promise<string | null>;

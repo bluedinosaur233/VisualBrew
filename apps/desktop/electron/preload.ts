@@ -33,6 +33,7 @@ const api = {
   getLibraryStats: (options?: { skipSync?: boolean }) =>
     ipcRenderer.invoke('library:stats', options),
   getLibraryInfo: () => ipcRenderer.invoke('library:getInfo'),
+  copyPairingCode: () => ipcRenderer.invoke('browser:copyPairingCode'),
   updateLibraryConfig: (patch: unknown) =>
     ipcRenderer.invoke('library:updateConfig', patch),
   chooseLibraryDirectory: () => ipcRenderer.invoke('library:chooseDirectory'),

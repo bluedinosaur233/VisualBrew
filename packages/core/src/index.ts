@@ -1,4 +1,6 @@
 export * from './types.js';
+export * from './browser-capture.js';
+export * from './browser-input.js';
 export * from './visual-terms.js';
 export * from './fs-utils.js';
 export * from './paths.js';

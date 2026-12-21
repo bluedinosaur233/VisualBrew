@@ -1,6 +1,7 @@
 import React from 'react';
 import type { SegmentMatch } from '@visualbrew/core';
 import { parseTimestampChips } from '@visualbrew/core/timestamps';
+import { readBrowserCapture, videoLink } from '@visualbrew/core/browser-capture';
 import { SegmentPanel, useSegmentPlayback } from './SegmentPanel';
 import { BreakdownPanel } from './BreakdownPanel';
 import {
@@ -535,6 +536,10 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
   }
 
   const fm = record.card.frontmatter;
+  const capture = readBrowserCapture(fm.extra_frontmatter?.browser_capture);
+  const crop = capture?.target.kind === 'region' ? capture.target.rect : null;
+  const bookmark = capture?.target.kind === 'video' ? capture.target : null;
+  const sourceOffset = bookmark?.mode === 'clip' ? bookmark.position_ms : 0;
   const originalUrl = window.visualbrew.toMediaUrl(record.paths.original);
   const previewUrl = window.visualbrew.toMediaUrl(record.paths.preview);
   const coverUrl = window.visualbrew.toMediaUrl(record.paths.cover);
@@ -552,7 +557,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
     Object.entries(record.media_job.steps) as Array<
       [MediaStepName, CardDetailRecord['media_job']['steps'][MediaStepName]]
     >
-  ).filter(([, s]) => s.status !== 'skipped');
+  ).filter(([name, s]) => s.status !== 'skipped' && !(crop && name === 'web_capture'));
 
   return (
     <div
@@ -638,6 +643,20 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
           </div>
         </div>
 
+        {capture && (
+          <div className="px-5 py-2 flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-zinc-200 dark:border-white/10 text-xs text-zinc-500 dark:text-zinc-400">
+            <button className="truncate max-w-60 text-violet-600 dark:text-violet-300 cursor-pointer"
+              title={capture.page_url}
+              onClick={() => window.visualbrew.openExternal(bookmark
+                ? videoLink(capture.page_url, bookmark.position_ms)! : capture.page_url)}>
+              {bookmark ? '跳到源视频 ' + formatPlaybackTime(bookmark.position_ms / 1000) : '来源页 · ' + (capture.page_title || capture.page_url)}
+            </button>
+            {crop && <span>网页选区 ({crop.scroll_x + crop.x}, {crop.scroll_y + crop.y}) · {crop.width} × {crop.height} px</span>}
+            <span>{new Date(capture.captured_at).toLocaleString()}</span>
+            <span>操作 {capture.active_ms} ms · 后台各步骤合计 {Object.values(record.media_job.steps).reduce((sum, step) => sum + (step.duration_ms ?? 0), 0)} ms</span>
+          </div>
+        )}
+
         {/* Concurrent Edit Conflict / Background Update Banner */}
         {(conflictFields || externalNotice) && (
           <div className="px-5 py-2.5 border-b border-amber-300/80 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-950/40 flex items-center justify-between gap-3 shrink-0">
@@ -703,26 +722,26 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                     <button
                       onClick={() => setVisualTab('web_cover')}
                       className={visualTabClass(webTab === 'web_cover')}
-                      title="首屏封面（derived/cover.webp）"
+                      title={crop ? '选区封面' : '首屏封面（derived/cover.webp）'}
                     >
                       <Monitor className="w-3 h-3" />
-                      首屏预览
+                      {crop ? '封面预览' : '首屏预览'}
                     </button>
                     <button
                       onClick={() => setVisualTab('web_full')}
                       className={visualTabClass(webTab === 'web_full')}
-                      title="全页高清长图（media/original.png）"
+                      title={crop ? '浏览器采集的选区' : '全页高清长图（media/original.png）'}
                     >
                       <FileImage className="w-3 h-3" />
-                      全页长图
+                      {crop ? '选区原图' : '全页长图'}
                     </button>
-                    <button
+                    {!crop && <button
                       onClick={() => setVisualTab('web_tokens')}
                       className={visualTabClass(webTab === 'web_tokens')}
                     >
                       <Palette className="w-3 h-3" />
                       色值与字体
-                    </button>
+                    </button>}
                   </>
                 )}
 
@@ -771,7 +790,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                   />
                 ) : (
                   <div className="text-center space-y-2 text-zinc-500 text-xs">
-                    <div>视频文件尚未下载完成</div>
+                    <div>{fm.source_url ? '仅有来源 · 视频未下载' : '视频文件尚未下载完成'}</div>
                     {fm.clip_range && (
                       <div className="font-mono text-violet-600 dark:text-violet-300">
                         目标切片区间：{fm.clip_range}
@@ -810,13 +829,14 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                   <div className="w-full h-full overflow-y-auto flex items-start justify-center">
                     <img
                       src={originalUrl}
-                      alt={`${fm.title} 全页长图`}
+                      alt={`${fm.title} ${crop ? '选区原图' : '全页长图'}`}
                       className="max-w-full h-auto rounded-xl border border-black/10 dark:border-white/[0.08] shadow-sm"
                     />
                   </div>
                 ) : (
                   <div className="text-xs text-zinc-500">
-                    尚未抓取到全页长图（media/original.png），可点击下方「补做缺失媒体」
+                    {crop ? '选区截图缺失，请从备份恢复 media/original.png 或在浏览器重新框选。'
+                      : '尚未抓取到全页长图（media/original.png），可点击下方「补做缺失媒体」'}
                   </div>
                 )
               ) : fm.type === 'web' && webTab === 'web_tokens' ? (
@@ -1161,7 +1181,14 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                       {timestampChips.map((chip, idx) => (
                         <button
                           key={`${chip.code}-${idx}`}
-                          onClick={() => { setVisualTab('player'); playback.select(chip); }}
+                          onClick={() => {
+                            if (capture && bookmark && !originalUrl) {
+                              void window.visualbrew.openExternal(videoLink(capture.page_url, sourceOffset + chip.start_ms)!);
+                              return;
+                            }
+                            setVisualTab('player');
+                            playback.select(chip);
+                          }}
                           title={`点击跳转到 ${chip.code}`}
                           className="w-full text-left flex items-start gap-2 px-2 py-1.5 rounded-lg bg-zinc-50 hover:bg-violet-50 dark:bg-white/[0.03] dark:hover:bg-violet-500/15 border border-zinc-200 dark:border-white/[0.07] hover:border-violet-500/35 transition-colors cursor-pointer"
                         >

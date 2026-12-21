@@ -229,7 +229,7 @@ export async function runMediaPipeline(params: {
     };
 
     for (const stepName of STEP_EXECUTION_ORDER) {
-      if (!allowedSteps.has(stepName)) {
+      if (!allowedSteps.has(stepName) || (job.browser_region && stepName === 'web_capture')) {
         skippedSteps.push(stepName);
         continue;
       }
