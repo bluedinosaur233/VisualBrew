@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>VisualBrew 快速收藏</title>
+  <link rel="stylesheet" href="popup.css">
+  <script defer src="popup.js"></script>
+</head>
+<body>
+  <header>
+    <img src="icon.png" width="28" height="28" alt="">
+    <strong>VisualBrew</strong>
+    <button id="connection" class="subtle">检查连接…</button>
+  </header>
+  <form id="pair" hidden>
+    <label for="code">在桌面端设置中复制本库配对码</label>
+    <div class="row">
+      <input id="code" type="password" autocomplete="off" placeholder="粘贴配对码">
+      <button>连接</button>
+    </div>
+  </form>
+  <main>
+    <h1 id="title"></h1>
+    <div id="source"></div>
+    <form id="capture" hidden>
+      <fieldset>
+        <label for="kind">收藏内容</label>
+        <select id="kind"></select>
+        <div id="video" hidden>
+          <select id="mode" aria-label="视频下载方式">
+            <option value="link">仅保存来源和时间点</option>
+            <option value="full">下载整片，保留时间点</option>
+            <option value="clip">从此处开始下载切片</option>
+          </select>
+          <label id="endLabel" hidden>结束时间（秒）<input id="end" type="number" step="0.001" required></label>
+        </div>
+        <div id="region" hidden>
+          <p id="hint">在预览中拖动框选，只有框内的图像会发送到桌面端。</p>
+          <canvas></canvas>
+        </div>
+        <p id="detail" hidden></p>
+        <label for="note">备注 <small>可选</small></label>
+        <textarea id="note" rows="2" maxlength="8192" placeholder="想记住哪个细节？"></textarea>
+        <label for="tags">标签 <small>可选，用逗号分隔</small></label>
+        <input id="tags" placeholder="排版，配色">
+      </fieldset>
+      <button id="submit">收藏到收件箱</button>
+    </form>
+    <p id="status" role="status"></p>
+  </main>
+</body>
+</html>

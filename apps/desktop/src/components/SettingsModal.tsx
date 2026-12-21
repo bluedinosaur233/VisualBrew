@@ -477,6 +477,23 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           </section>
 
+          <section className="rounded-xl bg-zinc-50 dark:bg-[#161621] border border-zinc-200/80 dark:border-white/[0.07] p-4 flex items-center justify-between gap-4 text-xs">
+            <div className="space-y-1">
+              <h3 className="font-semibold text-zinc-900 dark:text-zinc-200">Chrome / Edge 快速收藏</h3>
+              <p className="text-zinc-500 dark:text-zinc-400">
+                {libraryInfo?.browser_ready
+                  ? `本机端口 ${libraryInfo.config.http_bridge_port} 已就绪。将配对码粘贴到扩展，切换素材库后需重新配对。`
+                  : '本地连接未启动，请检查素材库配置中的 http_bridge_port 是否有效或被占用，然后重启桌面端。'}
+              </p>
+            </div>
+            <button
+              disabled={!libraryInfo?.browser_ready}
+              onClick={async () => onToast(await window.visualbrew.copyPairingCode()
+                ? '已复制本库配对码，请勿分享' : '本地连接未启动')}
+              className="shrink-0 px-3 py-1.5 rounded-lg bg-violet-600 text-white disabled:opacity-40 cursor-pointer"
+            >复制配对码</button>
+          </section>
+
           {/* Media Tools Doctor & Cookies */}
           <section className="rounded-xl bg-zinc-50 dark:bg-[#161621] border border-zinc-200/80 dark:border-white/[0.07] p-4 space-y-3">
             <div className="flex items-center justify-between">

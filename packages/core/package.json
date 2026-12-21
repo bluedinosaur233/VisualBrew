@@ -5,6 +5,10 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
+    "./browser-capture": {
+      "types": "./dist/browser-capture.d.ts",
+      "import": "./dist/browser-capture.js"
+    },
     "./visual-terms": {
       "types": "./dist/visual-terms.d.ts",
       "import": "./dist/visual-terms.js"

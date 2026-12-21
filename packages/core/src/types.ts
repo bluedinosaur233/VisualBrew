@@ -72,6 +72,8 @@ export interface MediaStepRecord {
 }
 
 export interface MediaJob {
+  /** A frozen browser crop cannot be regenerated from the page URL. */
+  browser_region?: boolean;
   version: 1;
   card_id: string;
   card_type: CardType;
@@ -335,6 +337,8 @@ export interface GlobalVisualBrewConfig {
 }
 
 export interface AddCardInput {
+  browser_capture?: import('./browser-capture.js').BrowserCapture;
+  region_png?: Uint8Array;
   input?: string;
   type?: CardType;
   visual_source?: VisualSource;

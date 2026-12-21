@@ -7,14 +7,14 @@
 
 ## 一、核心架构总览（单一核心入口 + 适配器解耦）
 
-为了保证 **独立桌面软件**、**各大 Coding Agent (CLI)** 以及 Phase 2 的 **浏览器插件** 行为完全一致、互不打架，所有业务编排全部收口到 `packages/core` 的**同一组公开核心操作（`add` / `get` / `search` / `enrich` / `update` / `processMedia` / `syncIndex`）**中，各端仅做薄薄一层输入输出翻译：
+为了保证 **独立桌面软件**、**各大 Coding Agent (CLI)** 以及[浏览器扩展](browser_capture.md) 行为完全一致、互不打架，所有业务编排全部收口到 `packages/core` 的**同一组公开核心操作（`add` / `get` / `search` / `enrich` / `update` / `processMedia` / `syncIndex`）**中，各端仅做薄薄一层输入输出翻译：
 
 ```mermaid
 flowchart LR
     subgraph Adapters["1. 交互与适配层 (薄壳，不含业务编排)"]
         UI["桌面界面 (React)"] <-->|IPC| Main["Electron 主进程\n注入 WebCaptureProvider"]
         Agent["你的 Coding Agent\n+ SKILL.md"] <--> CLI["visualbrew / vbrew CLI\n参数解析 / JSON 输出"]
-        Ext["浏览器插件 (Phase 2)"] -. HTTP .-> Bridge["本地 HTTP 桥接 (Phase 2)"]
+        Ext["Chrome / Edge 扩展"] -->|HTTP| Bridge["Electron 本机桥接"]
     end
 
     subgraph Core["2. 进程内核心库 (packages/core)"]
@@ -31,7 +31,7 @@ flowchart LR
 
     Main --> Ops
     CLI --> Ops
-    Bridge -.-> Ops
+    Bridge --> Ops
     Ops --> Lock
     Lock --> Files
     Lock --> SQLite
@@ -46,8 +46,8 @@ flowchart LR
 | 模块 | 选型方案 | 设计说明 |
 |---|---|---|
 | **项目与命令名** | **`VisualBrew`** / CLI: `visualbrew`（短别名 `vbrew`） | 默认素材库路径 `Documents/VisualBrewLibrary`（首次启动及设置页可随时自选切换） |
-| **核心引擎形态** | **`packages/core` 作为进程内库运行** | 不强依赖后台常驻守护进程：**即使桌面软件完全退出，Agent 仍可直接通过 `vbrew` CLI 搜库、读卡、写配方**；Phase 2 上线浏览器插件时再启用本地 HTTP 桥接复用同一组 API |
-| **桌面端框架** | **Electron + React + TypeScript + Vite + Tailwind CSS** | 本机已装 Node v24，全栈 TypeScript 开箱即跑（免装 5GB+ C++ 构建工具）；内置 Chromium 负责网页截屏与样式抓取；未来浏览器插件可共用类型定义 |
+| **核心引擎形态** | **`packages/core` 作为进程内库运行** | 桌面端退出后，浏览器收藏需要等待重连。Agent 仍可通过 `vbrew` CLI 搜库、读卡、写配方。 |
+| **桌面端框架** | **Electron + React + TypeScript + Vite + Tailwind CSS** | 推荐 Node.js 24。内置 Chromium 负责网页截屏与样式抓取。浏览器扩展复用核心类型。 |
 | **存储与索引** | **明文文件夹 + `card.md`（唯一事实来源）+ SQLite 索引** | 你的素材和笔记永远是普通文件，不锁死；SQLite 仅作检索加速器，删除后可从文件夹无损重建 |
 | **网页抓样边界** | **依赖倒置：`core` 定义 `WebCaptureProvider` 接口** | `packages/core` 不直接引入 Electron；Electron 主进程注入隐藏 `BrowserWindow` 实现。**桌面关闭时，CLI 执行 `vbrew add <网页URL>` 照常保存网页卡，返回 `web_capture: "pending_desktop"`，下次打开桌面端自动补做截图与样式抓取** |
 | **视频处理** | **`ffmpeg` + `yt-dlp`（内置一键便携安装引导）** | `yt-dlp` 负责 B站 / YouTube / X 整视频或切片下载；`ffmpeg` 负责生成**给 Agent 看的转场分镜故事板 `storyboard.jpg`** 与 **轻量悬停预览 `preview.webm`**（同时完整保留原视频，并规避 Electron H.264 编码兼容问题）。缺失依赖时通过 `vbrew doctor --install` 或界面一键下载便携版到 `~/.visualbrew/bin/` |
@@ -279,7 +279,7 @@ sequenceDiagram
 > 4. **手动删除 `.visualbrew/index.sqlite` 并执行重建** → 重建后仍能按大白话和颜色搜到同一张卡，备注、配方与切片参数全部完整，已完成的媒体产物无需重跑。
 
 ### 明确暂不放进 MVP 第一版的功能（留给 Phase 2 / Phase 3）
-- ❌ **Chrome/Edge 浏览器插件**（放在 **Phase 2**：B站 `<video>` 无水印一键截帧、录 5~15 秒片段、推整视频链接、网页抓样、划词收提示词；届时启用本地 HTTP 桥接，复用同一套 `core.add` 契约）；
+- ❌ **浏览器视频直录与通用媒体上传**（#9、#7）。
 - ❌ **Vibe Board 无限画布 / 多素材混搭打包**（Phase 3）；
 - ❌ **云同步 / 账号体系 / 社区广场**（保持纯本地开源）；
 - ❌ **MCP Server 包装**（Phase 3 作为 CLI + Skill 的可选补充）。

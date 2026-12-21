@@ -26,6 +26,7 @@ import {
 import type { ShortcutUpdateResult } from './shortcut.js';
 
 export interface DesktopIpcContext {
+  getPairingCode: () => string | undefined;
   getCore: () => VisualBrewCore;
   switchLibrary: (newPath: string) => Promise<void>;
   enqueueMediaProcessing: (options?: ProcessMediaOptions) => void;
@@ -482,11 +483,19 @@ export function registerIpcHandlers(ctx: DesktopIpcContext): void {
     return ctx.getCore().getStats({ skipSync });
   });
 
+  ipcMain.handle('browser:copyPairingCode', () => {
+    const code = ctx.getPairingCode();
+    if (!code) return false;
+    clipboard.writeText(code);
+    return true;
+  });
+
   ipcMain.handle('library:getInfo', () => {
     const core = ctx.getCore();
     const config = core.getConfig();
     return {
       library_path: core.libraryPath,
+      browser_ready: Boolean(ctx.getPairingCode()),
       config,
       auth_status: inspectCookiesFileSites(config.yt_dlp_cookies_file),
       agent_skills_installed: inspectInstalledAgentSkills(),

@@ -91,7 +91,9 @@ export const CardTile: React.FC<CardTileProps> = ({
               <div className="w-full h-full flex flex-col items-center justify-center gap-2 text-zinc-400">
                 <Film className="w-7 h-7 opacity-45" />
                 <span className="text-[11px]">
-                  {isMediaBusy ? '正在下载并生成分镜...' : '等待视频媒体处理'}
+                  {card.source_url && !card.paths.original
+                    ? (isMediaBusy ? '仅有来源 · 正在下载' : '仅有来源 · 未下载')
+                    : isMediaBusy ? '正在下载并生成分镜...' : '等待视频媒体处理'}
                 </span>
               </div>
             )}
