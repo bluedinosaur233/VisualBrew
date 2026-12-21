@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {
   type AddCardInput,
+  type DictionaryChange,
   type BreakdownReview,
   type EnrichCardPatch,
   type EnrichOptions,
@@ -341,6 +342,12 @@ export function registerIpcHandlers(ctx: DesktopIpcContext): void {
       }
     }
     return { ...rec, web_tokens_data: webTokensData };
+  });
+
+  ipcMain.handle('dictionary:get', (_e, cardId?: string) => ctx.getCore().getDictionary(cardId));
+  ipcMain.handle('dictionary:change', async (_e, change: DictionaryChange) => {
+    await ctx.getCore().changeDictionary(change);
+    ctx.notifyLibraryChanged('dictionary');
   });
 
   ipcMain.handle('breakdown:get', (_e, cardId: string) => ctx.getCore().getBreakdown(cardId));

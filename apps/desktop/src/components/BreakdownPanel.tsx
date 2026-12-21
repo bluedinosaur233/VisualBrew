@@ -1,6 +1,6 @@
 import React from 'react';
 import { Copy, Repeat, Save } from 'lucide-react';
-import type { BreakdownEntry, BreakdownReview, VideoBreakdown, VideoSegment } from '@visualbrew/core';
+import type { BreakdownEntry, BreakdownReview, VideoBreakdown, VideoSegment, VisualCase } from '@visualbrew/core';
 import { resolveVisualTerm } from '@visualbrew/core/visual-terms';
 import type { CardDetailRecord } from '../types/electron';
 import { buildBreakdownAgentPrompt, formatPlaybackTime, parseRangeSeconds } from '../lib/constants';
@@ -11,6 +11,8 @@ interface Props {
   record: CardDetailRecord;
   videoRef: React.RefObject<HTMLVideoElement | null>;
   playback: ReturnType<typeof useSegmentPlayback>;
+  cases: VisualCase[];
+  onOpenDictionary: (termId: string) => void;
   showPlayer: () => void;
   onToast: (message: string) => void;
 }
@@ -135,6 +137,8 @@ export function BreakdownPanel(props: Props) {
         const playing = playback.target?.lessonId === entry.id;
         const expanded = active === entry;
         const term = entry.term_id && resolveVisualTerm(entry.term_id);
+        const association = props.cases.find(c => c.term_id === entry.term_id && c.position.kind === 'video' &&
+          c.position.start_ms === entry.start_ms && c.position.end_ms === entry.end_ms);
         return <article key={entry.id} hidden={!!concept && concept !== (entry.term_id ?? 'plain')}
           className={'border rounded-xl overflow-hidden ' + (expanded ? 'border-violet-500/40' : 'border-[var(--vb-border)]')}>
           <button aria-expanded={expanded} className="w-full p-3 text-left space-y-1 hover:bg-violet-500/5 cursor-pointer"
@@ -155,6 +159,11 @@ export function BreakdownPanel(props: Props) {
             <span className={'block ' + muted}>{term ? term.zh + ' · ' + term.en : '仅画面描述'}
               {entry.review?.correction && ' · 已纠错'}</span>
           </button>
+          {term && <button className={action + ' mx-2 mb-2 ' + accent}
+            onClick={() => props.onOpenDictionary(association?.replacement ?? term.id)}>
+            {association?.replacement ? '已更正为' + resolveVisualTerm(association.replacement)?.zh :
+              association?.status === 'rejected' ? '关联已驳回' : '查看同类案例'}
+          </button>}
           <div hidden={!expanded}>
             <LessonDetail entry={entry} record={record} onToast={onToast} onSaved={setData}/>
           </div>

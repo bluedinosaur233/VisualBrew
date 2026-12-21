@@ -399,6 +399,19 @@ export function resolveSegmentConcepts(
   return [...byId.values()];
 }
 
+/** Prefer unambiguous names and the same descriptive cues used by segment search. */
+export function findVisualTerms(query: string): readonly VisualTerm[] {
+  const text = normalizeLoose(query);
+  if (!text) return VISUAL_TERMS;
+  const exact = resolveVisualTerm(query);
+  if (exact) return [exact];
+  const hits = resolveSegmentConcepts({ note: query, tags: [], borrow: '', avoid: '' });
+  if (hits.length) return VISUAL_TERMS.filter(term => hits.some(hit => hit.id === term.id));
+  return VISUAL_TERMS.filter(term =>
+    [term.id, term.zh, term.en, ...term.aliases, term.explanation, term.cues]
+      .some(name => normalizeLoose(name).includes(text)));
+}
+
 function conceptKey(label: string): string {
   return resolveVisualTerm(label)?.id ?? normalizeName(label);
 }

@@ -1,21 +1,31 @@
 import React from 'react';
 import { BookmarkPlus, Copy, Pencil, Play, Repeat, Trash2 } from 'lucide-react';
-import type { SegmentChange, SegmentMatch, VideoSegment } from '@visualbrew/core';
+import type { SegmentChange, VideoSegment, VisualCase } from '@visualbrew/core';
+import { resolveVisualTerm } from '@visualbrew/core/visual-terms';
 import type { CardDetailRecord } from '../types/electron';
 import { formatPlaybackTime, parseRangeSeconds } from '../lib/constants';
 
 type Target = { id?: string | null; lessonId?: string; start_ms: number; end_ms: number | null; loop?: boolean };
 type Player = React.RefObject<HTMLVideoElement | null>;
 
+export const POINT_PREVIEW_SECONDS = 5;
+
 export function useSegmentPlayback(
   videoRef: Player, record: CardDetailRecord | null, visible: boolean,
-  initial: SegmentMatch | undefined, toast: (text: string) => void
+  initial: Target | undefined, toast: (text: string) => void,
+  highlights: readonly { start_ms: number }[]
 ) {
   const [target, select] = React.useState<Target | null>(initial ?? null);
   // Resolve saved IDs against the latest card, including when a search result is stale.
   const current = target?.id ? record?.card.segments.find(s => s.id === target.id) : target;
   const start = current?.start_ms;
   const end = current?.end_ms;
+  // A single timestamp has no verified end. Bound only its playback, never
+  // the saved note or search range. Notes may be out of chronological order.
+  const playbackEnd = start !== undefined && end === null
+    ? highlights.reduce((limit, h) => h.start_ms > start ? Math.min(limit, h.start_ms) : limit,
+        start + POINT_PREVIEW_SECONDS * 1000)
+    : end;
   const original = record?.paths.original;
   const loaded = Boolean(record);
 
@@ -26,10 +36,10 @@ export function useSegmentPlayback(
       select(null);
       toast(message);
     }
-    if (start === undefined) return stop('片段引用已失效，原标记已删除');
+    if (start === undefined || playbackEnd == null) return stop('片段引用已失效，原标记已删除');
     if (!video || (!original && end != null)) return stop('本地原件缺失，无法播放此区间');
     const from = start / 1000;
-    const to = end == null ? null : end / 1000;
+    let to = playbackEnd / 1000;
     let disposed = false;
     let timer = 0;
     const play = () => {
@@ -42,7 +52,7 @@ export function useSegmentPlayback(
     const events = ['timeupdate', 'playing', 'seeked', 'ratechange', 'ended'];
     const check = () => {
       window.clearTimeout(timer);
-      if (disposed || to === null || video.seeking) return;
+      if (disposed || video.seeking) return;
       if (video.currentTime >= to || video.ended) {
         if (!target.loop) {
           video.pause();
@@ -58,11 +68,11 @@ export function useSegmentPlayback(
       }
     };
     const seek = () => {
-      if (from >= video.duration || (to !== null && to > video.duration)) {
+      if (end === null) to = Math.min(to, video.duration);
+      if (from >= video.duration || to > video.duration) {
         return stop('此时间超出了当前视频时长');
       }
       video.currentTime = from;
-      if (to === null) return select(null);
       for (const event of events) video.addEventListener(event, check);
       play();
     };
@@ -78,7 +88,7 @@ export function useSegmentPlayback(
       video.removeEventListener('loadedmetadata', seek);
       video.removeEventListener('error', failed);
     };
-  }, [videoRef, visible, loaded, original, start, end, target, toast]);
+  }, [videoRef, visible, loaded, original, start, end, playbackEnd, target, toast]);
   return { target, select };
 }
 
@@ -87,6 +97,8 @@ interface Props {
   videoRef: Player;
   playback: ReturnType<typeof useSegmentPlayback>;
   onSaved: (record: CardDetailRecord) => void;
+  cases: VisualCase[];
+  onOpenDictionary: (termId: string) => void;
   onToast: (text: string) => void;
 }
 
@@ -94,7 +106,7 @@ const time = (ms: number) => formatPlaybackTime(ms / 1000);
 const inputClass = 'min-w-0 rounded-md px-2 py-1.5 bg-white dark:bg-black/20 border border-zinc-200 dark:border-white/10 focus:border-violet-500 outline-none';
 const buttonClass = 'inline-flex items-center justify-center gap-1 rounded-md px-2 py-1.5 hover:bg-violet-500/10 hover:text-violet-600 dark:hover:text-violet-300 cursor-pointer disabled:opacity-45';
 
-export function SegmentPanel({ record, videoRef, playback, onSaved, onToast }: Props) {
+export function SegmentPanel({ record, videoRef, playback, onSaved, onToast, cases, onOpenDictionary }: Props) {
   const { target, select } = playback;
   const { segments, frontmatter: fm } = record.card;
   const [editor, setEditor] = React.useState<{
@@ -181,7 +193,7 @@ export function SegmentPanel({ record, videoRef, playback, onSaved, onToast }: P
     <section ref={panel} className="max-h-[35vh] overflow-y-auto border-t border-zinc-200 dark:border-white/10 bg-white dark:bg-[#111119] px-4 pb-2 text-xs space-y-2">
       <div className="sticky top-0 bg-inherit flex flex-wrap items-center gap-2 py-1">
         <strong>收藏片段 · {segments.length}</strong>
-        {target && target.end_ms !== null && (
+        {target && (
           <button className={buttonClass + ' bg-violet-500/15'} onClick={() => select(null)}>
             {target.loop ? '退出循环' : '退出预览'}
           </button>
@@ -243,6 +255,12 @@ export function SegmentPanel({ record, videoRef, playback, onSaved, onToast }: P
             {[s.note, s.borrow && '借鉴 ' + s.borrow, s.avoid && '避免 ' + s.avoid,
               ...s.tags.map(tag => '#' + tag)].filter(Boolean).join(' · ')}
           </p>
+          {cases.filter(c => c.status !== 'rejected' && c.position.kind === 'video' &&
+            c.position.start_ms === s.start_ms && c.position.end_ms === s.end_ms).map(c =>
+            <button key={c.key} className={buttonClass + ' text-violet-600 dark:text-violet-300'}
+              onClick={() => onOpenDictionary(c.term_id)}>
+              {resolveVisualTerm(c.term_id)?.zh} · 同类案例
+            </button>)}
         </div>
       ))}
     </section>

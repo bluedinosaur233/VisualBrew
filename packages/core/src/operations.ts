@@ -23,6 +23,7 @@ import {
   VisualBrewNotFoundError,
 } from './types.js';
 import { deriveColorFamilies, normalizeDominantColors } from './colors.js';
+import { type DictionaryChange, readDictionary, writeDictionary } from './dictionary.js';
 import { type BreakdownChange, inspectVideo, readBreakdown, writeBreakdown } from './breakdown.js';
 import {
   applyConceptReviews,
@@ -357,6 +358,14 @@ export class VisualBrewCore {
 
   search(options: SearchOptions = {}): CardSummary[] {
     return this.indexDb.search(options);
+  }
+
+  getDictionary(cardId?: string) {
+    return readDictionary(this, cardId);
+  }
+
+  async changeDictionary(change: DictionaryChange) {
+    return withCardLock(this.libraryPath, 'dictionary', () => writeDictionary(this, change));
   }
 
   getBreakdown(cardId: string) {
